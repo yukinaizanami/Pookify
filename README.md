@@ -1,0 +1,63 @@
+<p align="center">
+  <img src="docs/assets/pookify-green-promo.jpg" alt="Pookify — Lossless FLAC, Sakura Theme, Poweramp-Style DSP" width="100%" />
+</p>
+
+<h1 align="center">Pookify</h1>
+<p align="center">
+  Sakura-themed open-source music player for <strong>Android (.apk)</strong>, <strong>Linux (.AppImage)</strong> &amp; <strong>Windows (.exe)</strong><br />
+  By <strong>Yukina Izanami</strong> · <a href="https://www.instagram.com/yukinaizanami">@yukinaizanami</a> · <a href="https://kinioto-anime.com/en/">kinioto-anime.com/en/</a> · <a href="https://buymeacoffee.com/yukinaizanami">Buy Me a Coffee</a>
+</p>
+
+---
+
+## ✨ Features
+
+- **Sakura Base Theme & Custom Pookify Logo** — Soft sakura pink (`#F9A8D4` → `#C4B5FD`) default theme, Pure Black OLED toggle, custom color picker, and custom Pookify icons across the entire app.
+- **No Startup Guide** — Opens straight into the music player with legacy onboarding / tour popups bypassed.
+- **Poweramp-Style Audio Engine & Fidelity Score**
+  - Live **0–100 Fidelity Score** with codec, bit depth, sample rate, bitrate, channels, and anti-clip headroom readout.
+  - Compact tappable **Fidelity Badge** directly on the **Now Playing** screen (e.g., `FLAC 24/96 • 96`).
+  - Interactive **Bass & Treble rotary knobs** (drag vertically, double-tap to reset to `0.0 dB`).
+  - **32-bit Float / Hi-Res DSP**, **Preamp Anti-Clip Limiter**, and **Auto-EQ per Output Device** toggles.
+  - Quick **Stereo Width**, **Sub Bass**, **Reverb**, and **Crossfeed** chips + one-tap **Clarity / Hi-Fi / Punch / Bit-Exact** presets.
+- **Legal FLAC / Lossless Mode** — Detects local `.flac`, `.alac`, `.wav`, and `.aiff` files via Media3 & `MediaExtractor`, with a curated directory of legal DRM-free FLAC stores (Bandcamp, Qobuz Store, 7digital, HDtracks, Internet Archive, Free Music Archive).
+- **Spotify Playlist Import & Track ID Caching** — Extracts official Spotify track IDs from imported playlists and stores them for Discord Rich Presence.
+- **Discord Rich Presence (Spotify Song ID & Name)** — Toggle **Use Spotify Song Name & ID**, toggle **Show Spotify Song ID**, manually link any playing track via Spotify URL/ID (oEmbed lookup), and use `{spotify.id}`, `{spotify.name}`, and `{spotify.url}` in templates.
+- **Fixed YouTube / Google Login** — Enables DOM storage & third-party cookies, cleans WebView User-Agent, safely guards JS reads, merges cross-subdomain YouTube cookies, and mirrors `__Secure-3PAPISID` / `__Secure-1PAPISID` into `SAPISID`.
+- **Pookify Together & Pookify Wrap** — Fully rebranded UI labels across all 65 localized string packs.
+
+---
+
+## 📸 Screenshots
+
+> _Replace these placeholders with fresh Pookify screenshots after installing your build._
+
+| Now Playing | Equalizer & Fidelity Score | Local FLAC Mode | About Pookify |
+| :---: | :---: | :---: | :---: |
+| _Coming soon — add `docs/assets/pookify-player.png`_ | _Coming soon — add `docs/assets/pookify-eq.png`_ | _Coming soon — add `docs/assets/pookify-flac.png`_ | _Coming soon — add `docs/assets/pookify-about.png`_ |
+
+---
+
+## 🛠️ Build From Source
+
+### Android (`.apk`)
+Requires **OpenJDK 21** and **Android SDK 37.0** (`platforms;android-37.0`, `build-tools;36.0.0`).
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+./gradlew assembleFossDebug
+```
+Output: `app/build/outputs/apk/foss/debug/app-foss-debug.apk`
+
+---
+
+## ☕ Support & Links
+
+- **Instagram:** [@yukinaizanami](https://www.instagram.com/yukinaizanami)
+- **Website:** [kinioto-anime.com/en/](https://kinioto-anime.com/en/)
+- **Buy Me a Coffee:** [buymeacoffee.com/yukinaizanami](https://buymeacoffee.com/yukinaizanami)
+
+---
+
+## 📄 License
+
+Free and open source under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license terms and upstream open-source copyright notices.
