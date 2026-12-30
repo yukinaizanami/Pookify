@@ -111,10 +111,10 @@ fun AboutScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
-                    painter = painterResource(R.drawable.pookify_logo),
+                    painter = painterResource(R.drawable.blaze_home_light),
                     contentDescription = "Pookify",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(104.dp),
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(

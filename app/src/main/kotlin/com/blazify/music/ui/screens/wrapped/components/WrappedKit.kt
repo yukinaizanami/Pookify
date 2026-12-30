@@ -204,7 +204,7 @@ private class Particle(
 @Composable
 fun MusicParticles(count: Int = 14) {
     val palette = LocalWrappedPalette.current
-    val flame = painterResource(R.drawable.small_icon)
+    val flame = painterResource(R.drawable.music_note)
     val note = painterResource(R.drawable.music_note)
     val particles =
         remember(count) {
@@ -571,7 +571,7 @@ fun HeroArt(
         return
     }
 
-    val flame = painterResource(R.drawable.small_icon)
+    val flame = painterResource(R.drawable.music_note)
     val glyphTint = remember { ColorFilter.tint(Color(0xFF5E6672)) }
     val disc = size * 0.92f
     val slide = size * 0.48f
@@ -789,7 +789,7 @@ fun PulseLogo(size: Dp) {
                 ),
     ) {
         Image(
-            painter = painterResource(R.drawable.blaze_logo),
+            painter = painterResource(R.drawable.pookify_logo),
             contentDescription = null,
             modifier =
                 Modifier.size(size).graphicsLayer {

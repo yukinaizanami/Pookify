@@ -249,9 +249,10 @@ fun BlazeHomeHeader(
                     if (isDark) R.drawable.blaze_home_dark else R.drawable.blaze_home_light,
                 ),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp)
                     .width(photoWidth)
                     .height(photoHeight),
             )
