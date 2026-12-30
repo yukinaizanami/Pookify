@@ -510,13 +510,6 @@ fun DiscordSettings(
                             }
                         }
                     }
-                    if (customAppIdDisplay.isBlank()) {
-                        Text(
-                            text = "Tip: discord.com shows the name & icon of your Discord App ID. Tap \"App ID\" to use your own Pookify Discord Application, or use \"Token Login\".",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
 

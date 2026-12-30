@@ -52,7 +52,7 @@ class DiscordAuth(
     suspend fun authorize(
         activity: Activity,
         clientId: Long = BuildConfig.DISCORD_APP_ID,
-        redirectUri: String = if (clientId != BuildConfig.DISCORD_APP_ID) POOKIFY_REDIRECT_URI else REDIRECT_URI,
+        redirectUri: String = POOKIFY_REDIRECT_URI,
     ): DiscordAuthResult {
         val pkce = generatePkcePair()
         val state = generateState()
@@ -226,7 +226,7 @@ class DiscordAuth(
 
     companion object {
         private const val TAG = "DiscordSvc"
-        const val REDIRECT_URI = "blazifydiscord://oauth2/callback"
+        const val REDIRECT_URI = "pookifydiscord://oauth2/callback"
         const val POOKIFY_REDIRECT_URI = "pookifydiscord://oauth2/callback"
 
         private fun defaultClient(): HttpClient = HttpClient(CIO) {

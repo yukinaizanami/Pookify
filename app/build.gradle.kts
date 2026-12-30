@@ -108,8 +108,8 @@ android {
         applicationId = applicationIdOverride ?: baseApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 367
-        versionName = "3.6.7"
+        versionCode = 368
+        versionName = "3.6.8"
         resValue("string", "app_name", appNameOverride ?: "Pookify")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -137,8 +137,8 @@ android {
         buildConfigField("boolean", "FORCE_STAR_PROMPT", "${project.findProperty("forceStarPrompt") == "true"}")
         // Test copies only: offer a made-up update on every launch (-PforceUpdatePrompt=true).
         buildConfigField("boolean", "FORCE_UPDATE_PROMPT", "${project.findProperty("forceUpdatePrompt") == "true"}")
-        // Blazify's own Discord application, so friends see "Blazify" in your status
-        buildConfigField("Long", "DISCORD_APP_ID", "1564500874733297664L")
+        // Pookify's Discord application, so OAuth and Rich Presence show "Pookify"
+        buildConfigField("Long", "DISCORD_APP_ID", "1587907210414129346L")
     }
 
     flavorDimensions += listOf("variant")

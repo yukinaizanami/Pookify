@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v3.6.8",
+    "versionName": "3.6.8",
+    "releaseDate": "2026-12-31T00:30:00Z",
+    "description": "## Highlights\n- **Official Pookify Discord Integration (`1587907210414129346`):** Discord OAuth authorization and Rich Presence now use the dedicated Pookify Discord application and `pookifydiscord://oauth2/callback` redirect URI.\n- Includes all v3.6.7 features (Chibi Yae hero, Auto/Manual `#HEX` theme mode, Listen Together fallback, Poweramp Audio Fidelity, SAF custom download folder export, and clean Pookify icons)."
+  },
+  {
     "tagName": "v3.6.7",
     "versionName": "3.6.7",
     "releaseDate": "2026-12-30T23:15:00Z",
