@@ -71,9 +71,10 @@ import com.blazify.music.ui.utils.backToMain
 import java.util.Locale
 
 private const val WEBSITE_URL = "https://kinioto-anime.com/en/"
+private const val GITHUB_URL = "https://github.com/yukinaizanami"
 private const val INSTAGRAM_URL = "https://www.instagram.com/yukinaizanami"
 private const val BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/yukinaizanami"
-private const val LICENSE_URL = "https://github.com/rajendra7169/blazify/blob/main/LICENSE"
+private const val LICENSE_URL = "https://github.com/yukinaizanami/Pookify/blob/main/LICENSE"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,8 +186,8 @@ fun AboutScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     SocialButton(Modifier.weight(1f), R.drawable.language, stringResource(R.string.social_website)) { uriHandler.openUri(WEBSITE_URL) }
+                    SocialButton(Modifier.weight(1f), R.drawable.github, "GitHub") { uriHandler.openUri(GITHUB_URL) }
                     SocialButton(Modifier.weight(1f), R.drawable.instagram, "@yukinaizanami") { uriHandler.openUri(INSTAGRAM_URL) }
-                    SocialButton(Modifier.weight(1f), R.drawable.buymeacoffee, "Coffee") { uriHandler.openUri(BUY_ME_A_COFFEE_URL) }
                 }
 
                 Spacer(Modifier.height(20.dp))
