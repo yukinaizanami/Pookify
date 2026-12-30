@@ -108,8 +108,8 @@ android {
         applicationId = applicationIdOverride ?: baseApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 267
-        versionName = "2.6.7"
+        versionCode = 367
+        versionName = "3.6.7"
         resValue("string", "app_name", appNameOverride ?: "Pookify")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

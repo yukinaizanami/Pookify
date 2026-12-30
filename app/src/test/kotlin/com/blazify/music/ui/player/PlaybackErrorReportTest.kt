@@ -24,7 +24,7 @@ class PlaybackErrorReportTest {
     fun `the report says what failed, on which song and phone`() {
         val text = report(RuntimeException("Source error", IOException("Response code: 403")))
 
-        assertTrue(text.startsWith("Blazify playback report"))
+        assertTrue(text.startsWith("Pookify playback report"))
         assertTrue("Song: Shape of You - Ed Sheeran (JGwWNGJdvx8)" in text)
         assertTrue("Stream: WEB_REMIX" in text)
         assertTrue("Error: IO_BAD_HTTP_STATUS (2004)" in text)

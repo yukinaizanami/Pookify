@@ -34,7 +34,7 @@ class ListenBrainzTest {
         assertEquals("Deadbeat", metadata["release_name"]?.jsonPrimitive?.content)
 
         val extra = metadata["additional_info"]!!.jsonObject
-        assertEquals("Blazify", extra["media_player"]?.jsonPrimitive?.content)
+        assertEquals("Pookify", extra["media_player"]?.jsonPrimitive?.content)
         assertEquals("223", extra["duration"]?.jsonPrimitive?.content)
         assertEquals("music.youtube.com", extra["music_service"]?.jsonPrimitive?.content)
         assertEquals(

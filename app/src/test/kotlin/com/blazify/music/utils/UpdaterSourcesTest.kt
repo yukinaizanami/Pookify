@@ -56,8 +56,8 @@ class UpdaterSourcesTest {
     @After
     fun tearDown() {
         Updater.client = HttpClient()
-        Updater.primaryApi = "https://api.github.com/repos/rajendra7169/blazify"
-        Updater.backupHome = "https://rajendrapandey.info.np/blazify/home.json"
+        Updater.primaryApi = "https://api.github.com/repos/yukinaizanami/Pookify"
+        Updater.backupHome = ""
     }
 
     @Test
@@ -97,7 +97,7 @@ class UpdaterSourcesTest {
         ))
         val r = Updater.latestFromAnySource(includeBetas = false)
         assertEquals("9.17.0", r.versionName)
-        assertEquals("rajendrapandey.info.np", Updater.lastSource)
+        assertEquals("Pookify mirror", Updater.lastSource)
         // The F-Droid build is never offered by the in-app updater, from any source.
         assertEquals(2, r.assets.size)
         assertTrue(r.assets.any { it.variant == "gms" && it.downloadUrl.endsWith("gms-9.17.0.apk") })

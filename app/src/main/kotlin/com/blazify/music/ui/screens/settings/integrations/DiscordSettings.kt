@@ -455,50 +455,67 @@ fun DiscordSettings(
             }
 
             if (!isLoggedIn) {
-                Row(
+                Column(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!isBusy) {
-                        OutlinedButton(
-                            onClick = {
-                                isBusy = true
-                                val activity = findActivity(context)
-                                if (activity == null) {
-                                    isBusy = false
-                                    Timber.w("DiscordSettings: cannot start authorize without Activity context")
-                                } else {
-                                    DiscordRpcManager.authorize(activity) { success ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (!isBusy) {
+                            OutlinedButton(
+                                onClick = {
+                                    isBusy = true
+                                    val activity = findActivity(context)
+                                    if (activity == null) {
                                         isBusy = false
-                                        if (success) {
-                                            coroutineScope.launch(Dispatchers.IO) {
-                                                val token = DiscordRpcManager.getAccessToken()
-                                                if (token != null) {
-                                                    val user = DiscordRpcManager.fetchCurrentUser(token)
-                                                    if (user != null) {
-                                                        withContext(Dispatchers.Main) {
-                                                            discordUsername = user.username
-                                                            discordName = user.name
-                                                            discordAvatar = user.avatar ?: ""
+                                        Timber.w("DiscordSettings: cannot start authorize without Activity context")
+                                    } else {
+                                        DiscordRpcManager.authorize(activity) { success ->
+                                            isBusy = false
+                                            if (success) {
+                                                coroutineScope.launch(Dispatchers.IO) {
+                                                    val token = DiscordRpcManager.getAccessToken()
+                                                    if (token != null) {
+                                                        val user = DiscordRpcManager.fetchCurrentUser(token)
+                                                        if (user != null) {
+                                                            withContext(Dispatchers.Main) {
+                                                                discordUsername = user.username
+                                                                discordName = user.name
+                                                                discordAvatar = user.avatar ?: ""
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            },
-                        ) {
-                            Text(stringResource(R.string.action_login))
+                                },
+                            ) {
+                                Text(stringResource(R.string.action_login))
+                            }
+                            OutlinedButton(
+                                onClick = { showTokenLoginDialog = true },
+                            ) {
+                                Text("Token Login")
+                            }
+                            OutlinedButton(
+                                onClick = { showCustomAppIdDialog = true },
+                            ) {
+                                Text(if (customAppIdDisplay.isBlank()) "App ID" else "Custom ID")
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { showTokenLoginDialog = true },
-                        ) {
-                            Text("Token Login")
-                        }
+                    }
+                    if (customAppIdDisplay.isBlank()) {
+                        Text(
+                            text = "Tip: discord.com shows the name & icon of your Discord App ID. Tap \"App ID\" to use your own Pookify Discord Application, or use \"Token Login\".",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
