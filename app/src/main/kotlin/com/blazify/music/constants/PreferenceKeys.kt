@@ -32,6 +32,9 @@ val StarPromptVersionKey = intPreferencesKey("starPromptVersion")
 val StarPromptVersionSinceKey = longPreferencesKey("starPromptVersionSince")
 // Empty means every folder, which is what someone means before they have said otherwise.
 val LocalMusicFoldersKey = stringSetPreferencesKey("localMusicFolders")
+// Custom SAF document tree URI for saving downloaded tracks to a user-selected folder.
+val CustomDownloadFolderUriKey = stringPreferencesKey("customDownloadFolderUri")
+val CustomDownloadFolderNameKey = stringPreferencesKey("customDownloadFolderName")
 
 // Both off by default: raising either hides files somebody already has in
 // their library, which is not a thing to do to them without being asked.

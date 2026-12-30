@@ -579,12 +579,6 @@ private fun BugReportDialog(onDismiss: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                // Email first: it is the only one of the three that asks
-                // nothing of somebody who just wants to say it is broken.
-                ReportChoice(stringResource(R.string.report_problem_email)) {
-                    onDismiss()
-                    BugReport.email(context, kind)
-                }
                 ReportChoice(stringResource(R.string.report_problem_copy)) {
                     onDismiss()
                     BugReport.copyDetails(context, kind)

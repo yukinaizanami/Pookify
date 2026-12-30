@@ -72,8 +72,8 @@ object Updater {
      * same key, so a wrong answer can at worst offer a download that will not
      * install. Only https addresses are accepted.
      */
-    internal var primaryApi = "https://api.github.com/repos/rajendra7169/blazify"
-    internal var backupHome = "https://rajendrapandey.info.np/blazify/home.json"
+    internal var primaryApi = "https://api.github.com/repos/yukinaizanami/Pookify"
+    internal var backupHome = ""
 
     /** Which source the last answer came from, for the update screen to say. */
     @Volatile
@@ -158,13 +158,18 @@ object Updater {
             lastSource = "GitHub"
             return it
         }
+        if (backupHome.isBlank()) {
+            throw IllegalStateException(
+                "No update source answered — GitHub: ${primary.exceptionOrNull()?.message}",
+            )
+        }
         val fromBackup =
             runCatching {
                 when (val b = backup()) {
                     is Backup.Api ->
                         latestFromApi(b.base, includeBetas)
                             .also { lastSource = b.base.substringAfter("://").substringBefore('/') }
-                    is Backup.Manifest -> b.release.also { lastSource = "rajendrapandey.info.np" }
+                    is Backup.Manifest -> b.release.also { lastSource = "Pookify mirror" }
                 }
             }
         return fromBackup.getOrElse { backupError ->

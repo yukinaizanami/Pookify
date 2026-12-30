@@ -171,7 +171,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                                     addHeader("X-Pplx-Integration", "pookify")
                                 }
                             }.addHeader("Content-Type", "application/json")
-                            .addHeader("HTTP-Referer", "https://github.com/BlazifyGroup/Blazify")
+                            .addHeader("HTTP-Referer", "https://github.com/yukinaizanami/Pookify")
                             .addHeader("X-Title", "Pookify")
                             .post(jsonBody.toString().toRequestBody(JSON))
                             .build()

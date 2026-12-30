@@ -49,8 +49,7 @@ import java.util.Locale
  * sends it. Links, tokens and email addresses are cut out of the log as it is kept.
  */
 object BugReport {
-    private const val ISSUES = "https://github.com/rajendra7169/blazify/issues/new"
-    private const val EMAIL = "rajendrapandey199971@gmail.com"
+    private const val ISSUES = "https://github.com/yukinaizanami/Pookify/issues/new"
 
     /** The longest report: fits a WhatsApp message (65,536) and any clipboard with room to spare. */
     private const val MAX_REPORT = 30_000
@@ -359,7 +358,6 @@ object BugReport {
         val body = plainBody(kind, full.take(6_000) + if (full.length > 6_000) "\n… (the rest is in the attached file)" else "")
         val send =
             Intent(Intent.ACTION_SEND).apply {
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL))
                 putExtra(Intent.EXTRA_SUBJECT, subject)
                 putExtra(Intent.EXTRA_TEXT, body)
                 if (uri != null) {
@@ -376,7 +374,7 @@ object BugReport {
             }.getOrDefault(false)
         if (sent) return true
         // No mail app took the attachment: the old way, text only.
-        val mailto = "mailto:$EMAIL?subject=${encode(subject)}&body=${encode(plainBody(kind, full.take(6_000)))}"
+        val mailto = "mailto:?subject=${encode(subject)}&body=${encode(plainBody(kind, full.take(6_000)))}"
         return runCatching {
             context.startActivity(Intent(Intent.ACTION_SENDTO, mailto.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true

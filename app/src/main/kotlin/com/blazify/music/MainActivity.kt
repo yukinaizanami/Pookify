@@ -616,8 +616,8 @@ class MainActivity : ComponentActivity() {
                         description = "",
                         releaseDate = "",
                         assets = listOf(
-                            com.blazify.music.utils.ReleaseAsset("Pookify-gms.apk", "https://github.com/rajendra7169/blazify/releases/latest/download/Blazify-gms.apk", 0, "universal", "gms"),
-                            com.blazify.music.utils.ReleaseAsset("Blazify.apk", "https://github.com/rajendra7169/blazify/releases/latest/download/Blazify.apk", 0, "universal", "foss"),
+                            com.blazify.music.utils.ReleaseAsset("Pookify.apk", "https://github.com/yukinaizanami/Pookify/releases/latest/download/Pookify.apk", 0, "universal", "gms"),
+                            com.blazify.music.utils.ReleaseAsset("Pookify.apk", "https://github.com/yukinaizanami/Pookify/releases/latest/download/Pookify.apk", 0, "universal", "foss"),
                         ),
                     )
             }

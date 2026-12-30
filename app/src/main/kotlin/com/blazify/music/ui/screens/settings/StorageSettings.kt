@@ -6,8 +6,11 @@
 
 package com.blazify.music.ui.screens.settings
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.blazify.music.constants.CustomDownloadFolderNameKey
+import com.blazify.music.constants.CustomDownloadFolderUriKey
 import androidx.compose.runtime.collectAsState
 import com.blazify.music.utils.LocalMusic
 import androidx.compose.foundation.clickable
@@ -108,6 +111,26 @@ fun StorageSettings(
     var scanning by remember { mutableStateOf(false) }
     var showLocalMusicPermissionDialog by remember { mutableStateOf(false) }
     var selectedFolders by rememberPreference(LocalMusicFoldersKey, emptySet())
+    var customDownloadFolderUri by rememberPreference(CustomDownloadFolderUriKey, "")
+    var customDownloadFolderName by rememberPreference(CustomDownloadFolderNameKey, "")
+    val downloadFolderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {
+            }
+            customDownloadFolderUri = uri.toString()
+            customDownloadFolderName = uri.lastPathSegment
+                ?.substringAfterLast(':')
+                ?.takeIf { it.isNotBlank() }
+                ?: "Selected folder"
+        }
+    }
     val minDuration by rememberPreference(LocalMusicMinDurationKey, 0)
     val minSize by rememberPreference(LocalMusicMinSizeKey, 0)
     var showMinLength by remember { mutableStateOf(false) }
@@ -358,6 +381,27 @@ fun StorageSettings(
             Modifier.windowInsetsPadding(
                 LocalPlayerAwareWindowInsets.current.only(
                     WindowInsetsSides.Top,
+                ),
+            ),
+        )
+        Material3SettingsGroup(
+            title = "Custom download folder",
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.download),
+                    title = { Text("Download location") },
+                    description = {
+                        Text(
+                            if (customDownloadFolderUri.isBlank()) {
+                                "Default (App storage) — tap to choose a folder"
+                            } else {
+                                customDownloadFolderName.ifBlank { customDownloadFolderUri }
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    onClick = { downloadFolderPicker.launch(null) },
                 ),
             ),
         )
