@@ -5,7 +5,7 @@
 <h1 align="center">Pookify</h1>
 <p align="center">
   Sakura-themed open-source music player for <strong>Android (.apk)</strong>, <strong>Linux (.AppImage)</strong> &amp; <strong>Windows (.exe)</strong><br />
-  By <strong>Yukina Izanami</strong> · <a href="https://www.instagram.com/yukinaizanami">@yukinaizanami</a> · <a href="https://kinioto-anime.com/en/">kinioto-anime.com/en/</a> · <a href="https://buymeacoffee.com/yukinaizanami">Buy Me a Coffee</a>
+  By <strong>Yukina Izanami</strong> · <a href="https://github.com/yukinaizanami/Pookify">GitHub</a> · <a href="https://github.com/yukinaizanami/Pookify/releases">Releases</a> · <a href="https://www.instagram.com/yukinaizanami">@yukinaizanami</a> · <a href="https://kinioto-anime.com/en/">kinioto-anime.com/en/</a> · <a href="https://buymeacoffee.com/yukinaizanami">Buy Me a Coffee</a>
 </p>
 
 ---
@@ -30,11 +30,9 @@
 
 ## 📸 Screenshots
 
-> _Replace these placeholders with fresh Pookify screenshots after installing your build._
-
-| Now Playing | Equalizer & Fidelity Score | Local FLAC Mode | About Pookify |
+| Home | Now Playing | Equalizer & Fidelity Score | Settings |
 | :---: | :---: | :---: | :---: |
-| _Coming soon — add `docs/assets/pookify-player.png`_ | _Coming soon — add `docs/assets/pookify-eq.png`_ | _Coming soon — add `docs/assets/pookify-flac.png`_ | _Coming soon — add `docs/assets/pookify-about.png`_ |
+| <img src="docs/assets/home.png" alt="Home" width="200" /> | <img src="docs/assets/player.png" alt="Now Playing" width="200" /> | <img src="docs/assets/equalizer.png" alt="Equalizer" width="200" /> | <img src="docs/assets/settings.png" alt="Settings" width="200" /> |
 
 ---
 
@@ -52,6 +50,8 @@ Output: `app/build/outputs/apk/foss/debug/app-foss-debug.apk`
 
 ## ☕ Support & Links
 
+- **GitHub:** [yukinaizanami/Pookify](https://github.com/yukinaizanami/Pookify)
+- **Releases:** [Download latest APK](https://github.com/yukinaizanami/Pookify/releases)
 - **Instagram:** [@yukinaizanami](https://www.instagram.com/yukinaizanami)
 - **Website:** [kinioto-anime.com/en/](https://kinioto-anime.com/en/)
 - **Buy Me a Coffee:** [buymeacoffee.com/yukinaizanami](https://buymeacoffee.com/yukinaizanami)

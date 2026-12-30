@@ -83,7 +83,6 @@ fun AboutScreen(
 ) {
     val uriHandler = LocalUriHandler.current
     val windowInsets = LocalPlayerAwareWindowInsets.current
-    var showCoffeeDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -154,7 +153,7 @@ fun AboutScreen(
                         tonalElevation = 4.dp,
                     ) {
                         Image(
-                            painter = painterResource(R.drawable.pookify_logo),
+                            painter = painterResource(R.drawable.creator_photo),
                             contentDescription = "Yukina",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -291,10 +290,6 @@ fun AboutScreen(
             }
         },
     )
-
-    if (showCoffeeDialog) {
-        CoffeeQrDialog(onDismiss = { showCoffeeDialog = false })
-    }
 }
 
 @Composable
@@ -320,54 +315,5 @@ private fun SocialButton(modifier: Modifier = Modifier, iconRes: Int, contentDes
         modifier = modifier.height(48.dp),
     ) {
         Icon(painterResource(iconRes), contentDescription = contentDescription)
-    }
-}
-
-@Composable
-private fun CoffeeQrDialog(onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.buy_me_a_coffee),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.coffee_dialog_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(20.dp))
-                // QR must sit on white to stay scannable regardless of theme.
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.coffee_qr),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                            .aspectRatio(1f),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.dismiss), fontWeight = FontWeight.Bold)
-                }
-            }
-        }
     }
 }
