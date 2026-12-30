@@ -1,8 +1,10 @@
 <p align="center">
   <img src="docs/assets/pookify-banner.jpg" alt="Pookify" width="46%" />
   &nbsp;&nbsp;
-  <img src="docs/assets/pookify-promo-2.jpg" alt="Pookify Promo" width="38%" />
+ alt="Pookify Promo" width="38%" />
 </p>
+
+  <img src="docs/assets/pookify-promo-2.jpg"
 
 <h1 align="center">Pookify</h1>
 <p align="center">
