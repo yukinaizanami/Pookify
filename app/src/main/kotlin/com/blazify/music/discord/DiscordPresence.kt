@@ -118,21 +118,22 @@ object DiscordPresence {
             obj.put("assets", assets)
         }
 
-        // In Gateway op 3 PRESENCE_UPDATE, buttons is string[] (labels only).
+        // In Gateway op 3 PRESENCE_UPDATE, buttons is string[] (labels max 32 chars).
         // URLs are sent in metadata.button_urls so buttons are clickable.
-        if (activity.buttons.isNotEmpty()) {
+        val validButtons = activity.buttons.filter { (label, url) ->
+            label.isNotBlank() && (url.startsWith("https://") || url.startsWith("http://"))
+        }.take(2)
+        if (validButtons.isNotEmpty()) {
             val arr = JSONArray()
             val urlArr = JSONArray()
-            activity.buttons.forEach { (label, url) ->
-                arr.put(label)
-                if (url.isNotEmpty()) urlArr.put(url)
+            validButtons.forEach { (label, url) ->
+                arr.put(label.trim().take(32))
+                urlArr.put(url.trim())
             }
             obj.put("buttons", arr)
-            if (urlArr.length() > 0) {
-                val metadata = JSONObject()
-                metadata.put("button_urls", urlArr)
-                obj.put("metadata", metadata)
-            }
+            val metadata = JSONObject()
+            metadata.put("button_urls", urlArr)
+            obj.put("metadata", metadata)
         }
 
         return obj

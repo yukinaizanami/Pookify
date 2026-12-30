@@ -49,20 +49,24 @@ class DiscordAuth(
     private val httpClient: HttpClient = defaultClient(),
 ) {
 
-    suspend fun authorize(activity: Activity): DiscordAuthResult {
+    suspend fun authorize(
+        activity: Activity,
+        clientId: Long = BuildConfig.DISCORD_APP_ID,
+        redirectUri: String = if (clientId != BuildConfig.DISCORD_APP_ID) POOKIFY_REDIRECT_URI else REDIRECT_URI,
+    ): DiscordAuthResult {
         val pkce = generatePkcePair()
         val state = generateState()
         DiscordOAuthActivity.newDeferred()
 
         try {
             val authUrl = buildAuthorizeUrl(
-                clientId = BuildConfig.DISCORD_APP_ID,
-                redirectUri = REDIRECT_URI,
+                clientId = clientId,
+                redirectUri = redirectUri,
                 state = state,
                 challenge = pkce.challenge,
             )
 
-            Timber.tag(TAG).i("authorize: launching URL (clientId prefix=%s)", BuildConfig.DISCORD_APP_ID.toString().take(8))
+            Timber.tag(TAG).i("authorize: launching URL (clientId prefix=%s)", clientId.toString().take(8))
 
             val intent = CustomTabsIntent.Builder().build().intent
             intent.data = authUrl.toUri()
@@ -97,7 +101,8 @@ class DiscordAuth(
             return exchangeAuthorizationCode(
                 code = callback.code,
                 verifier = pkce.verifier,
-                redirectUri = REDIRECT_URI,
+                redirectUri = redirectUri,
+                clientId = clientId,
             )
         } finally {
             // no cleanup needed — no local server
@@ -112,14 +117,19 @@ class DiscordAuth(
         runCatching { httpClient.close() }
     }
 
-    suspend fun refresh(refreshToken: String): DiscordAuthResult = refreshAccessToken(refreshToken)
+    suspend fun refresh(
+        refreshToken: String,
+        clientId: Long = BuildConfig.DISCORD_APP_ID,
+    ): DiscordAuthResult = refreshAccessToken(refreshToken, clientId)
 
     private suspend fun exchangeAuthorizationCode(
         code: String,
         verifier: String,
         redirectUri: String,
+        clientId: Long = BuildConfig.DISCORD_APP_ID,
     ): DiscordAuthResult = performTokenExchange(
         grantType = "authorization_code",
+        clientId = clientId,
         extraParams = parameters {
             append("code", code)
             append("redirect_uri", redirectUri)
@@ -127,9 +137,13 @@ class DiscordAuth(
         },
     )
 
-    private suspend fun refreshAccessToken(refreshToken: String): DiscordAuthResult =
+    private suspend fun refreshAccessToken(
+        refreshToken: String,
+        clientId: Long = BuildConfig.DISCORD_APP_ID,
+    ): DiscordAuthResult =
         performTokenExchange(
             grantType = "refresh_token",
+            clientId = clientId,
             extraParams = parameters {
                 append("refresh_token", refreshToken)
             },
@@ -137,12 +151,13 @@ class DiscordAuth(
 
     private suspend fun performTokenExchange(
         grantType: String,
+        clientId: Long = BuildConfig.DISCORD_APP_ID,
         extraParams: io.ktor.http.Parameters,
     ): DiscordAuthResult {
         val response: HttpResponse = httpClient.submitForm(
             url = DISCORD_OAUTH_TOKEN,
             formParameters = parameters {
-                append("client_id", BuildConfig.DISCORD_APP_ID.toString())
+                append("client_id", clientId.toString())
                 append("grant_type", grantType)
                 extraParams.forEach { name, values ->
                     values.forEach { value -> append(name, value) }
@@ -212,6 +227,7 @@ class DiscordAuth(
     companion object {
         private const val TAG = "DiscordSvc"
         const val REDIRECT_URI = "blazifydiscord://oauth2/callback"
+        const val POOKIFY_REDIRECT_URI = "pookifydiscord://oauth2/callback"
 
         private fun defaultClient(): HttpClient = HttpClient(CIO) {
             install(HttpTimeout) {

@@ -5013,7 +5013,11 @@ class MusicService :
             return
         }
 
-            if (!DiscordRpcManager.isReady()) {
+        if (player.isPlaying) {
+            discordIntentionalDisconnect = false
+        }
+
+        if (!DiscordRpcManager.isReady()) {
             if (discordIntentionalDisconnect) {
                 Timber.tag("DiscordSvc").d("syncDiscordState: not ready, skipping (intentional disconnect)")
                 return
@@ -5094,6 +5098,7 @@ class MusicService :
         val btn2Url = dataStore.get(DiscordButton2UrlKey, DiscordDefaults.BUTTON2_URL)
         val useSpotifyMeta = dataStore.get(DiscordUseSpotifyMetaKey, false)
         val showSpotifyId = dataStore.get(DiscordShowSpotifyIdKey, false)
+        val listenPlatform = dataStore.get(com.blazify.music.constants.DiscordListenPlatformKey, "ytmusic")
         SpotifyTrackCache.init(this@MusicService)
         val spotifyMeta = SpotifyTrackCache.get(song.song.id)
         val spotifyId = spotifyMeta?.spotifyId.orEmpty()
@@ -5127,6 +5132,7 @@ class MusicService :
             spotifyName = spotifyName,
             useSpotifyMeta = useSpotifyMeta,
             showSpotifyId = showSpotifyId,
+            listenPlatform = listenPlatform,
         )
 
         Timber.tag("DiscordSvc").i("updateDiscordRPC: type=%d name=%s state=%s details=%s start=%d end=%d isPlaying=%s",
@@ -5187,6 +5193,7 @@ class MusicService :
                 spotifyName = spotifyName,
                 useSpotifyMeta = useSpotifyMeta,
                 showSpotifyId = showSpotifyId,
+                listenPlatform = listenPlatform,
             )
 
             DiscordRpcManager.setActivity(

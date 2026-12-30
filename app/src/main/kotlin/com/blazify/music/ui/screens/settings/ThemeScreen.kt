@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -241,12 +242,34 @@ fun ThemeControls(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                
-                // A colour the user mixed themselves matches no preset, so the row
-                // needs its own swatch to show it as the active choice.
-                val isCustomColor = selectedThemeColor != DefaultThemeColor &&
+
+                val isAutoSongTheme = selectedThemeColor == DefaultThemeColor
+                val isCustomColor = !isAutoSongTheme &&
                     PaletteColors.none { it.seedColor == selectedThemeColor }
                 var showColorPicker by rememberSaveable { mutableStateOf(false) }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    FilterChip(
+                        selected = isAutoSongTheme,
+                        onClick = { onSelectedThemeColorChange(DefaultThemeColor) },
+                        label = { Text("Auto (Song)") },
+                    )
+                    FilterChip(
+                        selected = !isAutoSongTheme,
+                        onClick = { showColorPicker = true },
+                        label = {
+                            val hexLabel = if (isAutoSongTheme) {
+                                "Manual (Hex)"
+                            } else {
+                                "Manual (#${"%06X".format(selectedThemeColor.toArgb() and 0xFFFFFF)})"
+                            }
+                            Text(hexLabel)
+                        },
+                    )
+                }
 
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -280,7 +303,7 @@ fun ThemeControls(
 
                 if (showColorPicker) {
                     ColorPickerDialog(
-                        initialColor = if (isCustomColor) selectedThemeColor else BlazeThemeColor,
+                        initialColor = if (!isAutoSongTheme) selectedThemeColor else BlazeThemeColor,
                         onDismiss = { showColorPicker = false },
                         onConfirm = { picked ->
                             // DefaultThemeColor is the sentinel that switches theming

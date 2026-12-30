@@ -21,6 +21,8 @@ object DiscordTokenStore {
     private const val TOKEN_KEY = "access_token"
     private const val REFRESH_TOKEN_KEY = "refresh_token"
     private const val EXPIRES_AT_KEY = "expires_at"
+    private const val IS_USER_TOKEN_KEY = "is_user_token"
+    private const val CUSTOM_APP_ID_KEY = "custom_app_id"
     private const val DEVICE_VENDOR_ID_KEY = "device_vendor_id"
     private const val CLIENT_UUID_KEY = "client_uuid"
     private const val TAG = "DiscordSvc"
@@ -75,35 +77,62 @@ object DiscordTokenStore {
     }
 
     fun store(token: String) {
-        storeFull(token, refreshToken = "", expiresInSec = 0L)
+        storeFull(token, refreshToken = "", expiresInSec = 0L, isUserToken = false)
     }
 
-    fun storeFull(accessToken: String, refreshToken: String, expiresInSec: Long) {
+    fun storeUserToken(token: String) {
+        storeFull(token, refreshToken = "", expiresInSec = 0L, isUserToken = true)
+    }
+
+    fun storeFull(
+        accessToken: String,
+        refreshToken: String,
+        expiresInSec: Long,
+        isUserToken: Boolean = false,
+    ) {
         val encryptedToken = encrypt(accessToken) ?: run {
             Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
             return
         }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
-            if (refreshToken.isNotEmpty()) {
-                val encryptedRefresh = encrypt(refreshToken)
-                if (encryptedRefresh != null) {
-                    putString(REFRESH_TOKEN_KEY, encryptedRefresh)
-                } else {
-                    Timber.tag(TAG).w("tokenStore: refresh token encryption failed, skipping")
+            putBoolean(IS_USER_TOKEN_KEY, isUserToken)
+            if (isUserToken) {
+                remove(REFRESH_TOKEN_KEY)
+                remove(EXPIRES_AT_KEY)
+            } else {
+                if (refreshToken.isNotEmpty()) {
+                    val encryptedRefresh = encrypt(refreshToken)
+                    if (encryptedRefresh != null) {
+                        putString(REFRESH_TOKEN_KEY, encryptedRefresh)
+                    } else {
+                        Timber.tag(TAG).w("tokenStore: refresh token encryption failed, skipping")
+                    }
                 }
-            }
-            if (expiresInSec > 0L) {
-                val expiresAt = (System.currentTimeMillis() / 1000L) + expiresInSec
-                putLong(EXPIRES_AT_KEY, expiresAt)
+                if (expiresInSec > 0L) {
+                    val expiresAt = (System.currentTimeMillis() / 1000L) + expiresInSec
+                    putLong(EXPIRES_AT_KEY, expiresAt)
+                }
             }
         }
         Timber.tag(TAG).d(
-            "tokenStore: stored (accessToken length=%d, refreshToken present=%s, expiresIn=%d)",
+            "tokenStore: stored (accessToken length=%d, refreshToken present=%s, expiresIn=%d, isUserToken=%s)",
             accessToken.length,
             refreshToken.isNotEmpty(),
             expiresInSec,
+            isUserToken,
         )
+    }
+
+    fun isUserToken(): Boolean = prefs?.getBoolean(IS_USER_TOKEN_KEY, false) ?: false
+
+    fun getCustomAppId(): String? = prefs?.getString(CUSTOM_APP_ID_KEY, null)?.takeIf { it.isNotBlank() }
+
+    fun setCustomAppId(appId: String?) {
+        val cleaned = appId?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        prefs?.edit {
+            if (cleaned != null) putString(CUSTOM_APP_ID_KEY, cleaned) else remove(CUSTOM_APP_ID_KEY)
+        }
     }
 
     fun storeAccessToken(accessToken: String) {
@@ -156,6 +185,7 @@ object DiscordTokenStore {
             remove(TOKEN_KEY)
             remove(REFRESH_TOKEN_KEY)
             remove(EXPIRES_AT_KEY)
+            remove(IS_USER_TOKEN_KEY)
             remove(DEVICE_VENDOR_ID_KEY)
             remove(CLIENT_UUID_KEY)
         }

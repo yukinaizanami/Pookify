@@ -113,16 +113,30 @@ object DiscordRpcManager {
 
     private var scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val appId: String = BuildConfigProvider.appId
+    private fun currentAppId(): String =
+        DiscordTokenStore.getCustomAppId() ?: BuildConfigProvider.appId
+
+    private fun currentClientIdLong(): Long =
+        currentAppId().toLongOrNull() ?: com.blazify.music.BuildConfig.DISCORD_APP_ID
+
+    fun getCustomAppId(): String = DiscordTokenStore.getCustomAppId().orEmpty()
+
+    fun setCustomAppId(appId: String?) {
+        DiscordTokenStore.setCustomAppId(appId)
+        gateway = createGateway(scope)
+    }
 
     private val auth: DiscordAuth = DiscordAuth()
 
     private var gateway: DiscordGateway = createGateway(scope)
 
+    private fun authHeader(token: String): String =
+        if (DiscordTokenStore.isUserToken()) token else "Bearer $token"
+
     private fun createGateway(scope: CoroutineScope): DiscordGateway =
         DiscordGateway(
-            appId = appId,
-            tokenProvider = { "Bearer ${accessToken ?: ""}" },
+            appId = currentAppId(),
+            tokenProvider = { authHeader(accessToken ?: "") },
             externalScope = scope,
         )
 
@@ -190,11 +204,13 @@ object DiscordRpcManager {
 
         scope.launch {
             try {
-                val result = auth.authorize(activity)
+                val clientId = currentClientIdLong()
+                val result = auth.authorize(activity, clientId = clientId)
                 DiscordTokenStore.storeFull(
                     result.accessToken,
                     result.refreshToken,
                     result.expiresInSec,
+                    isUserToken = false,
                 )
                 accessToken = result.accessToken
                 _accessTokenFlow.value = result.accessToken
@@ -204,7 +220,7 @@ object DiscordRpcManager {
                     reconnectMutex.withLock {
                         runCatching { gateway.close(4000, "re-authorizing") }
                         gateway.connect()
-                        gateway.identify("Bearer ${result.accessToken}")
+                        gateway.identify(authHeader(result.accessToken))
                     }
                     completeWith(true)
                 } catch (e: Throwable) {
@@ -251,6 +267,37 @@ object DiscordRpcManager {
         }
     }
 
+    fun loginWithToken(rawToken: String, onComplete: (Boolean) -> Unit) {
+        val cleanToken = rawToken.trim().removeSurrounding("\"").removePrefix("Bearer ").trim()
+        if (cleanToken.isEmpty()) {
+            scope.launch(Dispatchers.Main) { onComplete(false) }
+            return
+        }
+        _connectionStatus.value = Status.Authorizing
+        _lastError.value = null
+        scope.launch {
+            try {
+                reconnectMutex.withLock {
+                    DiscordTokenStore.storeUserToken(cleanToken)
+                    accessToken = cleanToken
+                    _accessTokenFlow.value = cleanToken
+                    _authorized = true
+                    runCatching { gateway.close(4000, "token login") }
+                    gateway.connect()
+                    gateway.identify(cleanToken)
+                }
+                scope.launch(Dispatchers.Main) { onComplete(true) }
+            } catch (e: Throwable) {
+                Timber.tag(TAG).e(e, "loginWithToken: failed")
+                _lastError.value = "discord_error_token_refresh_failed"
+                _connectionStatus.value = Status.Disconnected
+                _ready = false
+                _authorized = false
+                scope.launch(Dispatchers.Main) { onComplete(false) }
+            }
+        }
+    }
+
     fun cancelAuthorize() {
         Timber.tag(TAG).i("cancelAuthorize: cancelling active authorization")
         auth.cancel()
@@ -260,7 +307,7 @@ object DiscordRpcManager {
         return try {
             val request = Request.Builder()
                 .url("https://discord.com/api/v10/users/@me")
-                .header("Authorization", "Bearer $token")
+                .header("Authorization", authHeader(token))
                 .header("Accept", "application/json")
                 .build()
 
@@ -369,12 +416,12 @@ object DiscordRpcManager {
         val songIdAtLaunch = songId
 
         imageResolutionJob = scope.launch {
-            val tokenHeader = "Bearer $currentToken"
+            val tokenHeader = authHeader(currentToken)
             val largeResolved = if (!largeImageUrl.isNullOrEmpty()) {
-                DiscordExternalAssets.resolve(largeImageUrl, appId, tokenHeader)
+                DiscordExternalAssets.resolve(largeImageUrl, currentAppId(), tokenHeader)
             } else null
             val smallResolved = if (!smallImageUrl.isNullOrEmpty()) {
-                DiscordExternalAssets.resolve(smallImageUrl, appId, tokenHeader)
+                DiscordExternalAssets.resolve(smallImageUrl, currentAppId(), tokenHeader)
             } else null
 
             if (largeResolved == null && smallResolved == null) {
@@ -458,30 +505,38 @@ object DiscordRpcManager {
 
         scope.launch {
             reconnectMutex.withLock {
+                if ((_ready && _authorized && accessToken == token) ||
+                    _connectionStatus.value == Status.Authorizing
+                ) {
+                    Timber.tag(TAG).d("reconnectWithToken: already connected/connecting, skipping")
+                    return@withLock
+                }
                 accessToken = token
                 _accessTokenFlow.value = token
                 DiscordTokenStore.storeAccessToken(token)
                 _connectionStatus.value = Status.Authorizing
                 try {
-                    val refreshToken = DiscordTokenStore.getRefreshToken()
+                    val isUser = DiscordTokenStore.isUserToken()
+                    val refreshToken = if (isUser) null else DiscordTokenStore.getRefreshToken()
                     val expiresAt = DiscordTokenStore.getExpiresAt()
                     val nowSec = System.currentTimeMillis() / 1000L
-                    val needsRefresh = !refreshToken.isNullOrEmpty() &&
+                    val needsRefresh = !isUser && !refreshToken.isNullOrEmpty() &&
                         expiresAt > 0L &&
                         (expiresAt - nowSec) < 3600L
 
                     Timber.tag(TAG).i(
-                        "reconnectWithToken: hasRefreshToken=%s, expiresAt=%d, now=%d, needsRefresh=%s",
+                        "reconnectWithToken: isUser=%s, hasRefreshToken=%s, expiresAt=%d, now=%d, needsRefresh=%s",
+                        isUser,
                         !refreshToken.isNullOrEmpty(),
                         expiresAt,
                         nowSec,
                         needsRefresh,
                     )
 
-                    if (needsRefresh) {
+                    if (needsRefresh && refreshToken != null) {
                         Timber.tag(TAG).i("reconnectWithToken: proactive token refresh")
                         val refreshed = try {
-                            auth.refresh(refreshToken)
+                            auth.refresh(refreshToken, clientId = currentClientIdLong())
                         } catch (e: DiscordAuthException.InvalidGrant) {
                             Timber.tag(TAG).w(e, "reconnectWithToken: refresh invalid_grant, logging out")
                             _lastError.value = "discord_error_token_refresh_failed"
@@ -503,13 +558,14 @@ object DiscordRpcManager {
                                 refreshed.accessToken,
                                 refreshed.refreshToken,
                                 refreshed.expiresInSec,
+                                isUserToken = false,
                             )
                         }
                     }
 
                     runCatching { gateway.close(4000, "reconnecting") }
                     gateway.connect()
-                    gateway.identify("Bearer ${accessToken ?: token}")
+                    gateway.identify(authHeader(accessToken ?: token))
                 } catch (e: Throwable) {
                     Timber.tag(TAG).e(e, "reconnectWithToken: connect/identify failed")
                     _lastError.value = "discord_error_loopback_timeout"
@@ -529,7 +585,7 @@ object DiscordRpcManager {
         }
 
         val refreshed = try {
-            auth.refresh(refreshToken)
+            auth.refresh(refreshToken, clientId = currentClientIdLong())
         } catch (e: DiscordAuthException.InvalidGrant) {
             Timber.tag(TAG).w(e, "refreshAndReconnect: refresh token rejected, logging out")
             _lastError.value = "discord_error_token_refresh_failed"

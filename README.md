@@ -24,7 +24,20 @@
 - **Spotify Playlist Import & Track ID Caching** — Extracts official Spotify track IDs from imported playlists and stores them for Discord Rich Presence.
 - **Discord Rich Presence (Spotify Song ID & Name)** — Toggle **Use Spotify Song Name & ID**, toggle **Show Spotify Song ID**, manually link any playing track via Spotify URL/ID (oEmbed lookup), and use `{spotify.id}`, `{spotify.name}`, and `{spotify.url}` in templates.
 - **Fixed YouTube / Google Login** — Enables DOM storage & third-party cookies, cleans WebView User-Agent, safely guards JS reads, merges cross-subdomain YouTube cookies, and mirrors `__Secure-3PAPISID` / `__Secure-1PAPISID` into `SAPISID`.
-- **Pookify Together & Pookify Wrap** — Fully rebranded UI labels across all 65 localized string packs.
+- **Pookify Together & Pookify Wrap** — Fully rebranded UI labels across all 65 localized string packs, plus automatic server fallback for Pookify Together.
+- **Custom Download Folder (SAF)** — Choose your own folder in **Settings → Storage** to save downloaded songs directly.
+- **Discord Listen Button Platform** — Choose **YouTube Music**, **Spotify**, or **Apple Music** for your Discord Rich Presence listen button, plus optional Token Login and custom Discord App ID support.
+- **Android Auto** — Built-in media browse tree and playback support for Android Auto.
+
+---
+
+## 🎬 Demo
+
+<p align="center">
+  <video src="https://github.com/yukinaizanami/Pookify/raw/main/docs/assets/pookify-demo.mp4" width="320" controls="controls" muted="muted"></video>
+</p>
+
+> [Watch / Download Pookify Demo (`docs/assets/pookify-demo.mp4`)](docs/assets/pookify-demo.mp4)
 
 ---
 

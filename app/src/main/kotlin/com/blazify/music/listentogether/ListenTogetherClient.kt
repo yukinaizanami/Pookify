@@ -584,6 +584,9 @@ class ListenTogetherClient
         private var storedRoomCode: String? = null
         private var wasHost: Boolean = false
         private var sessionStartTime: Long = 0
+        @Volatile
+        private var activeServerUrlOverride: String? = null
+        private val triedServers = mutableSetOf<String>()
 
         // Pending actions to execute when connected
         private var pendingAction: PendingAction? = null
@@ -633,8 +636,16 @@ class ListenTogetherClient
         }
 
         private fun getServerUrl(): String {
+            activeServerUrlOverride?.let { return it }
             val configuredUrl = context.dataStore.get(ListenTogetherServerUrlKey, DEFAULT_SERVER_URL)
             return normalizeServerUrl(configuredUrl)
+        }
+
+        private fun nextFallbackServerUrl(failedUrl: String): String? {
+            triedServers.add(failedUrl)
+            return ListenTogetherServers.servers
+                .map { it.url }
+                .firstOrNull { it !in triedServers }
         }
 
         /**
@@ -794,6 +805,8 @@ class ListenTogetherClient
             storedRoomCode = null
             storedUsername = null
             pendingAction = null
+            activeServerUrlOverride = null
+            triedServers.clear()
             _roomState.value = null
             _role.value = RoomRole.NONE
             _userId.value = null
@@ -1047,6 +1060,23 @@ class ListenTogetherClient
             }
 
             if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS && shouldReconnect) {
+                val failedUrl = getServerUrl()
+                val fallbackUrl = if (sessionToken == null) nextFallbackServerUrl(failedUrl) else null
+                if (fallbackUrl != null) {
+                    activeServerUrlOverride = fallbackUrl
+                    log(
+                        LogLevel.INFO,
+                        "Switching to fallback server",
+                        "$failedUrl -> $fallbackUrl (${t.message})",
+                    )
+                    _connectionState.value = ConnectionState.RECONNECTING
+                    scope.launch {
+                        connect()
+                    }
+                    evaluateBackgroundDisconnectPolicy("connection_failure_fallback")
+                    return
+                }
+
                 reconnectAttempts++
                 _connectionState.value = ConnectionState.RECONNECTING
 
@@ -1616,6 +1646,8 @@ class ListenTogetherClient
         fun createRoom(username: String) {
             sessionApplyGeneration.incrementAndGet()
             lastPlaybackRevision.set(0L)
+            activeServerUrlOverride = null
+            triedServers.clear()
             // Clear any existing session to ensure we create a new room instead of reconnecting
             clearPersistedSession()
             sessionToken = null
@@ -1649,6 +1681,8 @@ class ListenTogetherClient
         ) {
             sessionApplyGeneration.incrementAndGet()
             lastPlaybackRevision.set(0L)
+            activeServerUrlOverride = null
+            triedServers.clear()
             // Clear any existing session to ensure we join the new room instead of reconnecting
             clearPersistedSession()
             sessionToken = null
@@ -1683,6 +1717,8 @@ class ListenTogetherClient
             storedRoomCode = null
             storedUsername = null
             pendingAction = null
+            activeServerUrlOverride = null
+            triedServers.clear()
             _roomState.value = null
             _role.value = RoomRole.NONE
             _userId.value = null

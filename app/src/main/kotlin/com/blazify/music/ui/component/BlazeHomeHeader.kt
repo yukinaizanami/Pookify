@@ -228,7 +228,7 @@ fun BlazeHomeHeader(
         ) {
             // Keep Yae Miko sized cleanly on the right of the card so she never covers
             // the Pookify title above or the greeting text on the left.
-            val photoWidth = minOf(156.dp, maxWidth * 0.42f)
+            val photoWidth = minOf(136.dp, maxWidth * 0.36f)
             val photoHeight = 160.dp
             val photoLeft = maxWidth - photoWidth
             val greeting = stringResource(greetingRes())
@@ -441,27 +441,27 @@ private fun CardWords(
             .padding(start = 20.dp, end = 4.dp),
     ) {
         // Each line gets its own room below it so the shadow under the letters stays crisp.
-        Box(Modifier.padding(bottom = 6.dp)) {
+        Box(Modifier.padding(bottom = 4.dp)) {
             Text(
                 text = greeting,
                 color = onCard,
-                fontSize = 24.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.3.sp,
-                lineHeight = 27.sp,
-                maxLines = 1,
+                letterSpacing = 0.2.sp,
+                lineHeight = 23.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = shadow),
                 modifier = words,
             )
         }
-        Box(Modifier.padding(bottom = if (hasButtons) 8.dp else 6.dp)) {
+        Box(Modifier.padding(bottom = if (hasButtons) 6.dp else 4.dp)) {
             Text(
                 text = userName,
                 color = onCard.copy(alpha = 0.95f),
-                fontSize = 22.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.3.sp,
+                letterSpacing = 0.2.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = shadow),

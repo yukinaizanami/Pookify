@@ -2,6 +2,8 @@ package com.blazify.music.discord
 
 import com.blazify.music.db.entities.Song
 import timber.log.Timber
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 object DiscordActivityBuilder {
     private const val TAG = "DiscordSvc"
@@ -29,6 +31,7 @@ object DiscordActivityBuilder {
         spotifyName: String = "",
         useSpotifyMeta: Boolean = false,
         showSpotifyId: Boolean = false,
+        listenPlatform: String = "ytmusic",
     ): DiscordActivity {
         val state: String
         val details: String?
@@ -37,12 +40,39 @@ object DiscordActivityBuilder {
         val renderedBtn2Label: String?
         val renderedBtn2Url: String?
         val displayTitle = if (useSpotifyMeta && spotifyName.isNotBlank()) spotifyName else songTitle
-        val fallbackBtn1Url =
-            if (useSpotifyMeta && spotifyId.isNotBlank()) {
-                "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
-            } else {
-                "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.song.id}"
-            }
+        val encodedQuery = URLEncoder.encode(
+            "$artistName $displayTitle".trim().ifEmpty { displayTitle },
+            StandardCharsets.UTF_8.name(),
+        )
+        val hasValidYtId = !song.song.isLocal && song.song.id.length == 11 &&
+            !song.song.id.startsWith("LOCAL_")
+        val ytUrl = if (hasValidYtId) {
+            "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.song.id}"
+        } else {
+            "https://music.youtube.com/search?q=$encodedQuery"
+        }
+        val spotifyUrl = if (spotifyId.isNotBlank()) {
+            "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
+        } else {
+            "https://open.spotify.com/search/$encodedQuery"
+        }
+        val appleMusicUrl = "https://music.apple.com/search?term=$encodedQuery"
+
+        val effectivePlatform = when {
+            listenPlatform == "applemusic" -> "applemusic"
+            listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+            else -> "ytmusic"
+        }
+        val fallbackBtn1Label = when (effectivePlatform) {
+            "spotify" -> "Listen on Spotify"
+            "applemusic" -> "Listen on Apple Music"
+            else -> DiscordDefaults.BUTTON1_LABEL
+        }
+        val fallbackBtn1Url = when (effectivePlatform) {
+            "spotify" -> spotifyUrl
+            "applemusic" -> appleMusicUrl
+            else -> ytUrl
+        }
 
         if (advancedMode) {
             state = DiscordTemplateRenderer.render(
@@ -90,8 +120,7 @@ object DiscordActivityBuilder {
             } else {
                 displayTitle
             }
-            renderedBtn1Label =
-                if (useSpotifyMeta && spotifyId.isNotBlank()) "Listen on Spotify" else DiscordDefaults.BUTTON1_LABEL
+            renderedBtn1Label = fallbackBtn1Label
             renderedBtn1Url = fallbackBtn1Url
             renderedBtn2Label = DiscordDefaults.BUTTON2_LABEL
             renderedBtn2Url = DiscordDefaults.BUTTON2_URL

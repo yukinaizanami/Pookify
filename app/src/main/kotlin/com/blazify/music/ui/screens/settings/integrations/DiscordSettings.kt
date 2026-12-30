@@ -87,6 +87,7 @@ import com.blazify.music.constants.DiscordButton1UrlKey
 import com.blazify.music.constants.DiscordButton2EnabledKey
 import com.blazify.music.constants.DiscordButton2LabelKey
 import com.blazify.music.constants.DiscordButton2UrlKey
+import com.blazify.music.constants.DiscordListenPlatformKey
 import com.blazify.music.constants.DiscordDetailsTemplateKey
 import com.blazify.music.constants.DiscordInfoDismissedKey
 import com.blazify.music.constants.DiscordNameKey
@@ -155,7 +156,13 @@ fun DiscordSettings(
     val (userStatus, onUserStatusChange) = rememberPreference(DiscordUserStatusKey, DiscordDefaults.USER_STATUS)
     val (useSpotifyMeta, onUseSpotifyMetaChange) = rememberPreference(DiscordUseSpotifyMetaKey, false)
     val (showSpotifyId, onShowSpotifyIdChange) = rememberPreference(DiscordShowSpotifyIdKey, false)
+    val (listenPlatform, onListenPlatformChange) = rememberPreference(DiscordListenPlatformKey, "ytmusic")
     var showSpotifyLinkDialog by remember { mutableStateOf(false) }
+    var showListenPlatformDialog by remember { mutableStateOf(false) }
+    var showCustomAppIdDialog by remember { mutableStateOf(false) }
+    var customAppIdDisplay by remember { mutableStateOf(DiscordRpcManager.getCustomAppId()) }
+    var showTokenLoginDialog by remember { mutableStateOf(false) }
+    var manualTokenInput by remember { mutableStateOf("") }
     var spotifyMetaRevision by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { SpotifyTrackCache.init(context) }
     val currentSpotifyMeta = remember(song?.song?.id, spotifyMetaRevision) {
@@ -487,7 +494,61 @@ fun DiscordSettings(
                         ) {
                             Text(stringResource(R.string.action_login))
                         }
+                        OutlinedButton(
+                            onClick = { showTokenLoginDialog = true },
+                        ) {
+                            Text("Token Login")
+                        }
                     }
+                }
+            }
+
+            if (showTokenLoginDialog) {
+                DefaultDialog(
+                    onDismiss = { showTokenLoginDialog = false },
+                    title = { Text("Login with Discord Token") },
+                    buttons = {
+                        TextButton(onClick = { showTokenLoginDialog = false }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                        TextButton(
+                            onClick = {
+                                val entered = manualTokenInput
+                                showTokenLoginDialog = false
+                                isBusy = true
+                                DiscordRpcManager.loginWithToken(entered) { success ->
+                                    isBusy = false
+                                    if (success) {
+                                        manualTokenInput = ""
+                                        coroutineScope.launch(Dispatchers.IO) {
+                                            val token = DiscordRpcManager.getAccessToken()
+                                            if (token != null) {
+                                                val user = DiscordRpcManager.fetchCurrentUser(token)
+                                                if (user != null) {
+                                                    withContext(Dispatchers.Main) {
+                                                        discordUsername = user.username
+                                                        discordName = user.name
+                                                        discordAvatar = user.avatar ?: ""
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = manualTokenInput.isNotBlank(),
+                        ) {
+                            Text(stringResource(R.string.action_login))
+                        }
+                    },
+                ) {
+                    OutlinedTextField(
+                        value = manualTokenInput,
+                        onValueChange = { manualTokenInput = it },
+                        label = { Text("Discord Token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
@@ -615,6 +676,33 @@ fun DiscordSettings(
                                 onPrefChanged()
                             }
                         },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Listen Button Platform") },
+                        description = {
+                            Text(
+                                when (listenPlatform) {
+                                    "spotify" -> "Listen on Spotify"
+                                    "applemusic" -> "Listen on Apple Music"
+                                    else -> "Listen on YouTube Music"
+                                },
+                            )
+                        },
+                        enabled = isLoggedIn,
+                        onClick = { if (isLoggedIn) showListenPlatformDialog = true },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Discord App ID (Pookify Branding)") },
+                        description = {
+                            Text(
+                                if (customAppIdDisplay.isBlank()) {
+                                    "Default (uses built-in app ID) — tap to set your own Pookify Discord App ID"
+                                } else {
+                                    "Custom App ID: $customAppIdDisplay"
+                                },
+                            )
+                        },
+                        onClick = { showCustomAppIdDialog = true },
                     ),
                     Material3SettingsItem(
                         title = { Text("Link Current Song to Spotify") },
@@ -804,6 +892,7 @@ fun DiscordSettings(
             spotifyName = currentSpotifyMeta?.spotifyName.orEmpty(),
             useSpotifyMeta = useSpotifyMeta,
             showSpotifyId = showSpotifyId,
+            listenPlatform = listenPlatform,
         )
 
         Spacer(Modifier.height(24.dp))
@@ -937,6 +1026,79 @@ fun DiscordSettings(
             },
             onDismiss = { showBtn2UrlDialog = false },
         )
+    }
+
+    if (showListenPlatformDialog) {
+        EnumDialog(
+            onDismiss = { showListenPlatformDialog = false },
+            onSelect = {
+                onListenPlatformChange(it)
+                coroutineScope.launch(Dispatchers.IO) {
+                    context.safeDataStoreEdit { prefs -> prefs[DiscordListenPlatformKey] = it }
+                    withContext(Dispatchers.Main) { onPrefChanged() }
+                }
+                showListenPlatformDialog = false
+            },
+            title = "Listen Button Platform",
+            current = listenPlatform,
+            values = listOf("ytmusic", "spotify", "applemusic"),
+            valueText = {
+                when (it) {
+                    "spotify" -> "Listen on Spotify"
+                    "applemusic" -> "Listen on Apple Music"
+                    else -> "Listen on YouTube Music"
+                }
+            },
+        )
+    }
+
+    if (showCustomAppIdDialog) {
+        var appIdInput by remember { mutableStateOf(customAppIdDisplay) }
+        DefaultDialog(
+            onDismiss = { showCustomAppIdDialog = false },
+            title = { Text("Custom Discord App ID") },
+            buttons = {
+                if (customAppIdDisplay.isNotBlank()) {
+                    TextButton(
+                        onClick = {
+                            DiscordRpcManager.setCustomAppId(null)
+                            customAppIdDisplay = ""
+                            showCustomAppIdDialog = false
+                        },
+                    ) {
+                        Text("Reset")
+                    }
+                }
+                TextButton(onClick = { showCustomAppIdDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                TextButton(
+                    onClick = {
+                        val cleaned = appIdInput.trim()
+                        DiscordRpcManager.setCustomAppId(cleaned)
+                        customAppIdDisplay = DiscordRpcManager.getCustomAppId()
+                        showCustomAppIdDialog = false
+                    },
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "To show \"Pookify\" and your logo on Discord OAuth, create an app at discord.com/developers/applications, add redirect URI pookifydiscord://oauth2/callback, and paste its Application ID here.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = appIdInput,
+                    onValueChange = { appIdInput = it.filter(Char::isDigit) },
+                    label = { Text("Application ID (numbers only)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 
     if (showSpotifyLinkDialog && song != null) {
@@ -1143,6 +1305,7 @@ fun RichPresence(
     spotifyName: String = "",
     useSpotifyMeta: Boolean = false,
     showSpotifyId: Boolean = false,
+    listenPlatform: String = "ytmusic",
 ) {
     val context = LocalContext.current
 
@@ -1151,6 +1314,22 @@ fun RichPresence(
     val previewArtistName = song?.artists?.joinToString { it.name } ?: "Artist"
     val previewAlbumName = song?.album?.title
     val previewSongId = song?.song?.id ?: ""
+    val encodedQuery = java.net.URLEncoder.encode("$previewArtistName $previewSongTitle".trim(), "UTF-8")
+    val previewPlatform = when {
+        listenPlatform == "applemusic" -> "applemusic"
+        listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+        else -> "ytmusic"
+    }
+    val previewDefaultLabel = when (previewPlatform) {
+        "spotify" -> "Listen on Spotify"
+        "applemusic" -> "Listen on Apple Music"
+        else -> DiscordDefaults.BUTTON1_LABEL
+    }
+    val previewDefaultUrl = when (previewPlatform) {
+        "spotify" -> if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else "https://open.spotify.com/search/$encodedQuery"
+        "applemusic" -> "https://music.apple.com/search?term=$encodedQuery"
+        else -> if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
+    }
 
     val renderedState = if (advancedMode) {
         DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
@@ -1170,7 +1349,7 @@ fun RichPresence(
     val renderedBtn1Label = if (advancedMode) {
         DiscordTemplateRenderer.render(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
     } else {
-        if (useSpotifyMeta && spotifyId.isNotBlank()) "Listen on Spotify" else DiscordDefaults.BUTTON1_LABEL
+        previewDefaultLabel
     }
     val renderedBtn2Label = if (advancedMode) {
         DiscordTemplateRenderer.render(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
@@ -1179,13 +1358,9 @@ fun RichPresence(
     }
     val renderedBtn1Url = if (advancedMode) {
         DiscordTemplateRenderer.render(btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
-            .ifBlank { "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" }
+            .ifBlank { previewDefaultUrl }
     } else {
-        if (useSpotifyMeta && spotifyId.isNotBlank()) {
-            "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
-        } else {
-            "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId"
-        }
+        previewDefaultUrl
     }
     val renderedBtn2Url = if (advancedMode) {
         DiscordTemplateRenderer.render(btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
