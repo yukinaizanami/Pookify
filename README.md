@@ -1,10 +1,6 @@
 <p align="center">
-  <img src="docs/assets/pookify-banner.jpg" alt="Pookify" width="46%" />
-  &nbsp;&nbsp;
- alt="Pookify Promo" width="38%" />
+  <img src="docs/assets/pookify-banner.jpg" alt="Pookify" width="380" />
 </p>
-
-
 
 <h1 align="center">Pookify</h1>
 <p align="center">
@@ -65,3 +61,9 @@ Output: `app/build/outputs/apk/foss/debug/app-foss-debug.apk`
 ## 📄 License
 
 Free and open source under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license terms and upstream open-source copyright notices.
+
+---
+
+<p align="center">
+  <img src="docs/assets/pookify-promo-2.jpg" alt="Pookify Promo" width="360" />
+</p>
