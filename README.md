@@ -4,7 +4,7 @@
  alt="Pookify Promo" width="38%" />
 </p>
 
-  <img src="docs/assets/pookify-promo-2.jpg"
+
 
 <h1 align="center">Pookify</h1>
 <p align="center">
