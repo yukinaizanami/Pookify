@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -706,7 +707,7 @@ fun DiscordSettings(
                         description = {
                             Text(
                                 if (customAppIdDisplay.isBlank()) {
-                                    "Default (uses built-in app ID) — tap to set your own Pookify Discord App ID"
+                                    "Default: Pookify (1587907210414129346) — tap to use a different Discord App ID"
                                 } else {
                                     "Custom App ID: $customAppIdDisplay"
                                 },
@@ -900,6 +901,7 @@ fun DiscordSettings(
             btn2Enabled = btn2Enabled,
             spotifyId = currentSpotifyMeta?.spotifyId.orEmpty(),
             spotifyName = currentSpotifyMeta?.spotifyName.orEmpty(),
+            appleMusicUrl = currentSpotifyMeta?.appleMusicUrl.orEmpty(),
             useSpotifyMeta = useSpotifyMeta,
             showSpotifyId = showSpotifyId,
             listenPlatform = listenPlatform,
@@ -1313,6 +1315,7 @@ fun RichPresence(
     btn2Enabled: Boolean = true,
     spotifyId: String = "",
     spotifyName: String = "",
+    appleMusicUrl: String = "",
     useSpotifyMeta: Boolean = false,
     showSpotifyId: Boolean = false,
     listenPlatform: String = "ytmusic",
@@ -1337,7 +1340,7 @@ fun RichPresence(
     }
     val previewDefaultUrl = when (previewPlatform) {
         "spotify" -> if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else "https://open.spotify.com/search/$encodedQuery"
-        "applemusic" -> "https://music.apple.com/search?term=$encodedQuery"
+        "applemusic" -> appleMusicUrl.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/search?term=$encodedQuery"
         else -> if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
     }
 
@@ -1397,7 +1400,7 @@ fun RichPresence(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "$activityPrefix $renderedState",
+                text = "$activityPrefix Pookify",
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Start,
                 fontWeight = FontWeight.ExtraBold,
@@ -1407,7 +1410,11 @@ fun RichPresence(
             Spacer(Modifier.height(16.dp))
 
             Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(108.dp)) {
+                Box(
+                    Modifier
+                        .size(108.dp)
+                        .clickable(enabled = song != null) { openInTargetApp(context, renderedBtn1Url, previewPlatform) },
+                ) {
                     AsyncImage(
                         model = song?.song?.thumbnailUrl,
                         contentDescription = null,
@@ -1465,6 +1472,9 @@ fun RichPresence(
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(enabled = song != null) {
+                            openInTargetApp(context, renderedBtn1Url, previewPlatform)
+                        },
                     )
 
                     Text(
@@ -1489,14 +1499,7 @@ fun RichPresence(
             if (btn1Enabled) {
                 OutlinedButton(
                     enabled = song != null,
-                    onClick = {
-                        val intent =
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    renderedBtn1Url.toUri(),
-                                )
-                        context.startActivity(intent)
-                    },
+                    onClick = { openInTargetApp(context, renderedBtn1Url, previewPlatform) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(renderedBtn1Label)
@@ -1505,14 +1508,7 @@ fun RichPresence(
 
             if (btn2Enabled) {
                 OutlinedButton(
-                    onClick = {
-                        val intent =
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                renderedBtn2Url.toUri(),
-                            )
-                        context.startActivity(intent)
-                    },
+                    onClick = { openInTargetApp(context, renderedBtn2Url, null) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(renderedBtn2Label)
@@ -1559,6 +1555,30 @@ fun SongProgressBar(
                 fontSize = 12.sp,
             )
         }
+    }
+}
+
+private fun openInTargetApp(
+    context: android.content.Context,
+    url: String,
+    platform: String?,
+) {
+    val uri = url.toUri()
+    val pkg = when (platform) {
+        "spotify" -> "com.spotify.music"
+        "applemusic" -> "com.apple.android.music"
+        "ytmusic" -> "com.google.android.apps.youtube.music"
+        else -> null
+    }
+    if (pkg != null) {
+        val targeted = Intent(Intent.ACTION_VIEW, uri).apply {
+            setPackage(pkg)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { context.startActivity(targeted) }.isSuccess) return
+    }
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 

@@ -32,6 +32,10 @@ data class ActivityPayload(
     val smallText: String? = null,
     val startMs: Long? = null,
     val endMs: Long? = null,
+    val detailsUrl: String? = null,
+    val stateUrl: String? = null,
+    val largeUrl: String? = null,
+    val statusDisplayType: Int? = null,
     val buttons: List<Pair<String, String>> = emptyList(),
 )
 
@@ -49,6 +53,10 @@ object DiscordPresence {
         smallText: String? = null,
         startMs: Long? = null,
         endMs: Long? = null,
+        detailsUrl: String? = null,
+        stateUrl: String? = null,
+        largeUrl: String? = null,
+        statusDisplayType: Int? = null,
         buttons: List<Pair<String, String>> = emptyList(),
     ): ActivityPayload = ActivityPayload(
         name = name,
@@ -62,6 +70,10 @@ object DiscordPresence {
         smallText = smallText,
         startMs = startMs,
         endMs = endMs,
+        detailsUrl = detailsUrl,
+        stateUrl = stateUrl,
+        largeUrl = largeUrl,
+        statusDisplayType = statusDisplayType,
         buttons = buttons,
     ).also {
         Timber.tag(TAG).d(
@@ -96,8 +108,13 @@ object DiscordPresence {
         obj.put("name", activity.name)
         obj.put("type", activity.type)
         activity.details?.let { obj.put("details", it) }
+        activity.detailsUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.let { obj.put("details_url", it) }
         activity.state?.let { obj.put("state", it) }
+        activity.stateUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.let { obj.put("state_url", it) }
         activity.url?.let { obj.put("url", it) }
+        activity.statusDisplayType?.let { obj.put("status_display_type", it) }
 
         if (activity.startMs != null || activity.endMs != null) {
             val timestamps = JSONObject()
@@ -113,6 +130,8 @@ object DiscordPresence {
             val assets = JSONObject()
             activity.largeImage?.let { assets.put("large_image", it) }
             activity.largeText?.let { assets.put("large_text", it) }
+            activity.largeUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?.let { assets.put("large_url", it) }
             activity.smallImage?.let { assets.put("small_image", it) }
             activity.smallText?.let { assets.put("small_text", it) }
             obj.put("assets", assets)

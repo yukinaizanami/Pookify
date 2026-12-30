@@ -5103,6 +5103,10 @@ class MusicService :
         val spotifyMeta = SpotifyTrackCache.get(song.song.id)
         val spotifyId = spotifyMeta?.spotifyId.orEmpty()
         val spotifyName = spotifyMeta?.spotifyName.orEmpty()
+        var appleMusicUrl = spotifyMeta?.appleMusicUrl.orEmpty()
+        if (listenPlatform == "applemusic" && appleMusicUrl.isBlank()) {
+            appleMusicUrl = SpotifyTrackCache.resolveAppleMusicUrl(song.song.id, artistName, song.song.title).orEmpty()
+        }
 
         Timber.tag("DiscordSvc").d(
             "updateDiscordRPC: prefs — advancedMode=%s, activityType=%d, activityName=%s, stateTemplate=%s, detailsTemplate=%s, spotifyId=%s",
@@ -5133,6 +5137,7 @@ class MusicService :
             useSpotifyMeta = useSpotifyMeta,
             showSpotifyId = showSpotifyId,
             listenPlatform = listenPlatform,
+            appleMusicUrl = appleMusicUrl,
         )
 
         Timber.tag("DiscordSvc").i("updateDiscordRPC: type=%d name=%s state=%s details=%s start=%d end=%d isPlaying=%s",
@@ -5194,6 +5199,7 @@ class MusicService :
                 useSpotifyMeta = useSpotifyMeta,
                 showSpotifyId = showSpotifyId,
                 listenPlatform = listenPlatform,
+                appleMusicUrl = appleMusicUrl,
             )
 
             DiscordRpcManager.setActivity(

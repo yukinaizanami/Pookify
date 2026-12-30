@@ -22,9 +22,10 @@ import java.util.concurrent.ConcurrentHashMap
 object SpotifyTrackCache {
     @Serializable
     data class Entry(
-        val spotifyId: String,
-        val spotifyName: String,
+        val spotifyId: String = "",
+        val spotifyName: String = "",
         val artists: String = "",
+        val appleMusicUrl: String = "",
     )
 
     private const val PREFS_NAME = "pookify_spotify_meta"
@@ -75,8 +76,48 @@ object SpotifyTrackCache {
         if (memory.size >= MAX_ENTRIES && !memory.containsKey(songId)) {
             memory.keys.firstOrNull()?.let { memory.remove(it) }
         }
-        memory[songId] = Entry(spotifyId = spotifyId.trim(), spotifyName = spotifyName.trim(), artists = artists.trim())
+        val existing = memory[songId]
+        memory[songId] = Entry(
+            spotifyId = spotifyId.trim(),
+            spotifyName = spotifyName.trim(),
+            artists = artists.trim(),
+            appleMusicUrl = existing?.appleMusicUrl.orEmpty(),
+        )
         persist()
+    }
+
+    /**
+     * Resolves and caches a direct Apple Music track link (`https://music.apple.com/...`)
+     * via the public iTunes Search API so Discord links redirect directly into Apple Music.
+     */
+    suspend fun resolveAppleMusicUrl(
+        songId: String,
+        artist: String,
+        title: String,
+    ): String? {
+        if (songId.isBlank() || title.isBlank()) return null
+        memory[songId]?.appleMusicUrl?.takeIf { it.isNotBlank() }?.let { return it }
+        return runCatching {
+            val query = URLEncoder.encode("$artist $title".trim(), "UTF-8")
+            val body =
+                client
+                    .get("https://itunes.apple.com/search?term=$query&entity=song&limit=1") {
+                        header("Accept", "application/json")
+                    }.bodyAsText()
+            val payload = json.decodeFromString<ITunesSearchResponse>(body)
+            val url = payload.results.firstOrNull()?.trackViewUrl
+                ?.takeIf { it.startsWith("https://music.apple.com/") }
+                ?: return null
+            val existing = memory[songId]
+            memory[songId] = Entry(
+                spotifyId = existing?.spotifyId.orEmpty(),
+                spotifyName = existing?.spotifyName?.ifBlank { title } ?: title,
+                artists = existing?.artists?.ifBlank { artist } ?: artist,
+                appleMusicUrl = url,
+            )
+            persist()
+            url
+        }.getOrNull()
     }
 
     fun remove(songId: String) {
@@ -118,5 +159,15 @@ object SpotifyTrackCache {
     @Serializable
     private data class OEmbedResponse(
         val title: String? = null,
+    )
+
+    @Serializable
+    private data class ITunesSearchResponse(
+        val results: List<ITunesTrack> = emptyList(),
+    )
+
+    @Serializable
+    private data class ITunesTrack(
+        val trackViewUrl: String? = null,
     )
 }

@@ -15,6 +15,10 @@ data class DiscordActivity(
     val button1Url: String?,
     val button2Label: String?,
     val button2Url: String?,
+    val detailsUrl: String? = null,
+    val stateUrl: String? = null,
+    val largeUrl: String? = null,
+    val statusDisplayType: Int? = null,
 ) {
     companion object {
         const val TYPE_PLAYING = 0

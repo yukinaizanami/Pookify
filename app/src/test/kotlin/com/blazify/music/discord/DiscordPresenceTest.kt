@@ -154,4 +154,31 @@ class DiscordPresenceTest {
         val first = JSONObject(json).getJSONObject("d").getJSONArray("activities").getJSONObject(0)
         assertEquals("https://example.com/stream", first.getString("url"))
     }
+
+    @Test
+    fun buildPresenceUpdate_emitsSpotifyLikeClickableUrlsAndStatusDisplayType() {
+        val activity = DiscordPresence.buildActivity(
+            name = "Pookify",
+            type = ActivityType.Listening,
+            details = "Let Her Go",
+            state = "Passenger",
+            largeImage = "mp:external/abc/large",
+            detailsUrl = "https://open.spotify.com/track/0JmiBCpWc1IAc0et7Xm7FL",
+            stateUrl = "https://open.spotify.com/search/Passenger",
+            largeUrl = "https://open.spotify.com/track/0JmiBCpWc1IAc0et7Xm7FL",
+            statusDisplayType = 2,
+        )
+        val json = DiscordPresence.buildPresenceUpdate(
+            status = PresenceStatus.Online,
+            activities = listOf(activity),
+        )
+        val first = JSONObject(json).getJSONObject("d").getJSONArray("activities").getJSONObject(0)
+        assertEquals("https://open.spotify.com/track/0JmiBCpWc1IAc0et7Xm7FL", first.getString("details_url"))
+        assertEquals("https://open.spotify.com/search/Passenger", first.getString("state_url"))
+        assertEquals(2, first.getInt("status_display_type"))
+        assertEquals(
+            "https://open.spotify.com/track/0JmiBCpWc1IAc0et7Xm7FL",
+            first.getJSONObject("assets").getString("large_url"),
+        )
+    }
 }

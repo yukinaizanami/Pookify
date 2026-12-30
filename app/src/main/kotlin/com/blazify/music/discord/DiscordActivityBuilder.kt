@@ -32,6 +32,7 @@ object DiscordActivityBuilder {
         useSpotifyMeta: Boolean = false,
         showSpotifyId: Boolean = false,
         listenPlatform: String = "ytmusic",
+        appleMusicUrl: String = "",
     ): DiscordActivity {
         val state: String
         val details: String?
@@ -56,7 +57,18 @@ object DiscordActivityBuilder {
         } else {
             "https://open.spotify.com/search/$encodedQuery"
         }
-        val appleMusicUrl = "https://music.apple.com/search?term=$encodedQuery"
+        val encodedArtist = URLEncoder.encode(
+            artistName.trim().ifEmpty { displayTitle },
+            StandardCharsets.UTF_8.name(),
+        )
+        val appleMusicResolvedUrl = appleMusicUrl.takeIf { it.startsWith("https://") }
+            ?: "https://music.apple.com/search?term=$encodedQuery"
+        val artistTargetUrl = when {
+            listenPlatform == "applemusic" -> "https://music.apple.com/search?term=$encodedArtist"
+            listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) ->
+                "https://open.spotify.com/search/$encodedArtist"
+            else -> "https://music.youtube.com/search?q=$encodedArtist"
+        }
 
         val effectivePlatform = when {
             listenPlatform == "applemusic" -> "applemusic"
@@ -70,7 +82,7 @@ object DiscordActivityBuilder {
         }
         val fallbackBtn1Url = when (effectivePlatform) {
             "spotify" -> spotifyUrl
-            "applemusic" -> appleMusicUrl
+            "applemusic" -> appleMusicResolvedUrl
             else -> ytUrl
         }
 
@@ -132,9 +144,10 @@ object DiscordActivityBuilder {
                 displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
             )
         } else {
-            activityName?.takeIf { it.isNotEmpty() } ?: artistName
+            activityName?.takeIf { it.isNotEmpty() } ?: "Pookify"
         }
 
+        val primaryTargetUrl = renderedBtn1Url ?: fallbackBtn1Url
         val result = DiscordActivity(
             activityType = activityType,
             name = renderedName,
@@ -150,6 +163,10 @@ object DiscordActivityBuilder {
             button1Url = renderedBtn1Url,
             button2Label = renderedBtn2Label,
             button2Url = renderedBtn2Url,
+            detailsUrl = primaryTargetUrl,
+            stateUrl = artistTargetUrl,
+            largeUrl = primaryTargetUrl,
+            statusDisplayType = if (activityType == DiscordActivity.TYPE_LISTENING) 2 else null,
         )
 
         Timber.tag(TAG).d(

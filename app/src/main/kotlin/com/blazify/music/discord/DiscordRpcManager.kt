@@ -380,6 +380,10 @@ object DiscordRpcManager {
             state = activity.state,
             startMs = activity.startTimestamp.takeIf { it > 0L },
             endMs = activity.endTimestamp?.takeIf { it > 0L },
+            detailsUrl = activity.detailsUrl,
+            stateUrl = activity.stateUrl,
+            largeUrl = activity.largeUrl,
+            statusDisplayType = activity.statusDisplayType,
             buttons = buttons,
         )
 
@@ -448,6 +452,10 @@ object DiscordRpcManager {
                 smallText = activity.smallText,
                 startMs = activity.startTimestamp.takeIf { it > 0L },
                 endMs = activity.endTimestamp?.takeIf { it > 0L },
+                detailsUrl = activity.detailsUrl,
+                stateUrl = activity.stateUrl,
+                largeUrl = activity.largeUrl,
+                statusDisplayType = activity.statusDisplayType,
                 buttons = buttons,
             )
 
