@@ -16,7 +16,7 @@
     <style name="Theme.Blazify.Splash" parent="Theme.Blazify">
         <item name="android:windowBackground">#000000</item>
         <item name="android:windowSplashScreenBackground">#000000</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
-        <item name="android:windowSplashScreenAnimationDuration">750</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/pookify_logo</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 </resources>

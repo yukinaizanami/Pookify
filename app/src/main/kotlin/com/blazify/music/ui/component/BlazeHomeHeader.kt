@@ -159,28 +159,19 @@ fun BlazeHomeHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                // The launch logo lands here: this one reports where it is, keeps out of sight
-                // while that one is on its way, and fades in as it arrives.
-                val logoShown by com.blazify.music.utils.LaunchSignal.headerLogoShown.collectAsState()
-                val logoAlpha by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (logoShown) 1f else 0f,
-                    animationSpec = androidx.compose.animation.core.tween(160),
-                    label = "headerLogo",
-                )
                 val logoSize = if (compactHeader) 30.dp else 42.dp
                 val logoModifier = Modifier
                     .size(logoSize)
-                    .graphicsLayer { alpha = logoAlpha }
+                    .clip(RoundedCornerShape(10.dp))
                 // On a festival day here, the logo dresses up and plays a celebration when tapped.
                 val festival = com.blazify.music.festival.rememberActiveFestival()
                 if (festival != null) {
                     com.blazify.music.festival.FestivalLogo(festival, isDark, logoSize, logoModifier)
                 } else {
                     Image(
-                        painter = painterResource(
-                            if (isDark) R.drawable.blaze_logo_white else R.drawable.blaze_logo,
-                        ),
+                        painter = painterResource(R.drawable.pookify_logo),
                         contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = logoModifier,
                     )
                 }
@@ -232,13 +223,13 @@ fun BlazeHomeHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .height(160.dp),
+                .height(160.dp)
+                .clip(RoundedCornerShape(20.dp)),
         ) {
-            // Her full size on any ordinary phone. On a very narrow screen she shrinks with the
-            // card, or she would cover all of it and the name and buttons with it.
-            val photoWidth = minOf(200.dp, maxWidth * 0.62f)
-            val photoHeight = photoWidth * 1.2f
-            // Where the photo begins. Words that reach it go behind her and fade out.
+            // Keep Yae Miko sized cleanly on the right of the card so she never covers
+            // the Pookify title above or the greeting text on the left.
+            val photoWidth = minOf(156.dp, maxWidth * 0.42f)
+            val photoHeight = 160.dp
             val photoLeft = maxWidth - photoWidth
             val greeting = stringResource(greetingRes())
             val hasButtons = onForYouClick != null || onSpeedDialClick != null
@@ -247,26 +238,12 @@ fun BlazeHomeHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(160.dp)
-                    .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.linearGradient(cardColors),
                     ),
             )
 
-            // The words come first, so she stands in front of them: a long name, or a
-            // greeting that runs long in another language, stays on its line and fades
-            // out behind her instead of wrapping onto a new one.
-            CardWords(
-                greeting = greeting,
-                userName = userName,
-                onCard = onCard,
-                showWords = true,
-                hasButtons = hasButtons,
-                photoLeft = photoLeft,
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
-
-            // Hero image: bottom-aligned with the card, spilling above it
+            // Hero image: bottom-aligned inside the card behind the words
             Image(
                 painter = painterResource(
                     if (isDark) R.drawable.blaze_home_dark else R.drawable.blaze_home_light,
@@ -275,12 +252,19 @@ fun BlazeHomeHeader(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .requiredWidth(photoWidth)
-                    .requiredHeight(photoHeight)
-                    // requiredHeight overflows evenly, top and bottom;
-                    // shift up so the bottom edge sits flush with the card
-                    .offset(y = (160.dp - photoHeight) / 2)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .width(photoWidth)
+                    .height(photoHeight),
+            )
+
+            // Draw the words after the hero image so the Pookify name is never covered.
+            CardWords(
+                greeting = greeting,
+                userName = userName,
+                onCard = onCard,
+                showWords = true,
+                hasButtons = hasButtons,
+                photoLeft = photoLeft,
+                modifier = Modifier.align(Alignment.CenterStart),
             )
 
             // The buttons come last, in front of her. They are laid out as a copy of the
@@ -311,25 +295,6 @@ fun BlazeHomeHeader(
             onWrappedVideoClick?.let { onClick ->
                 val year = com.blazify.music.ui.screens.wrapped.WrappedConstants.year()
                 val label = stringResource(R.string.wrapped_group_title) + " " + year
-                val transition = rememberInfiniteTransition(label = "wrapped-year-mark")
-                val markScale by transition.animateFloat(
-                    initialValue = 0.96f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(2200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse,
-                    ),
-                    label = "wrapped-year-scale",
-                )
-                val markAlpha by transition.animateFloat(
-                    initialValue = 0.68f,
-                    targetValue = 0.9f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(2200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse,
-                    ),
-                    label = "wrapped-year-alpha",
-                )
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -347,12 +312,12 @@ fun BlazeHomeHeader(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(11.dp))
-                            .background(Color.Black.copy(alpha = 0.32f))
+                            .background(Color.Black.copy(alpha = 0.36f))
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                     ) {
                         Text(
                             text = "POOKIFY",
-                            color = Color.White.copy(alpha = 0.62f),
+                            color = Color.White.copy(alpha = 0.72f),
                             fontSize = 7.sp,
                             lineHeight = 8.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -360,20 +325,17 @@ fun BlazeHomeHeader(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(
-                                painter = painterResource(R.drawable.blaze_logo_white),
+                                painter = painterResource(R.drawable.pookify_logo),
                                 contentDescription = null,
-                                modifier = Modifier.size(12.dp).alpha(markAlpha),
+                                modifier = Modifier.size(12.dp).clip(CircleShape),
                             )
+                            Spacer(Modifier.width(3.dp))
                             Text(
                                 text = (year % 100).toString().padStart(2, '0'),
-                                color = Color.White.copy(alpha = markAlpha),
+                                color = Color.White.copy(alpha = 0.9f),
                                 fontSize = 21.sp,
                                 lineHeight = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = markScale
-                                    scaleY = markScale
-                                },
                             )
                         }
                     }
@@ -471,22 +433,14 @@ private fun CardWords(
         )
     }
     val words = if (showWords) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}
-    // Where each line fades, measured from the photo's left edge (the lines start 20dp
-    // into the card). Her hand is in the first ~27dp at the name's height, with a gap
-    // before her sweater, so the name is gone by then; the greeting sits beside her
-    // hair and fades later, which keeps the sun or moon after it whole.
-    val fromLine = photoLeft - 20.dp
-    val greetingFade = Modifier.fadeOutBetween(fromLine + 16.dp, fromLine + 56.dp)
-    val lowerFade = Modifier.fadeOutBetween(fromLine - 4.dp, fromLine + 24.dp)
     Column(
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp),
+            .width(photoLeft)
+            .padding(start = 20.dp, end = 4.dp),
     ) {
-        // Each line gets its own room below it, inside its fade, so the fade does
-        // not clip the shadow under the letters.
-        Box(greetingFade.padding(bottom = 6.dp)) {
+        // Each line gets its own room below it so the shadow under the letters stays crisp.
+        Box(Modifier.padding(bottom = 6.dp)) {
             Text(
                 text = greeting,
                 color = onCard,
@@ -494,12 +448,13 @@ private fun CardWords(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.3.sp,
                 lineHeight = 27.sp,
-                softWrap = false,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = shadow),
                 modifier = words,
             )
         }
-        Box(lowerFade.padding(bottom = if (hasButtons) 8.dp else 6.dp)) {
+        Box(Modifier.padding(bottom = if (hasButtons) 8.dp else 6.dp)) {
             Text(
                 text = userName,
                 color = onCard.copy(alpha = 0.95f),
@@ -507,20 +462,21 @@ private fun CardWords(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.3.sp,
                 maxLines = 1,
-                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = shadow),
                 modifier = words,
             )
         }
         if (!hasButtons) {
-            Box(lowerFade) {
+            Box {
                 Text(
                     text = stringResource(R.string.home_enjoy_music),
                     color = onCard.copy(alpha = 0.85f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.2.sp,
-                    softWrap = false,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(shadow = shadow),
                     modifier = words,
                 )
@@ -532,21 +488,6 @@ private fun CardWords(
         }
     }
 }
-
-/** Fades whatever is drawn out to nothing between [start] and [end], left to right. */
-private fun Modifier.fadeOutBetween(start: Dp, end: Dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Black, Color.Transparent),
-                    startX = start.toPx(),
-                    endX = end.toPx(),
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
 
 /**
  * A small button on the greeting card that starts music: the cover of the song it

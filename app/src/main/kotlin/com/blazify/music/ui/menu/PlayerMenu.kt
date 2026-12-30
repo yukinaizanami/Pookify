@@ -246,7 +246,7 @@ fun PlayerMenu(
                 // point the platform falls back on its own.
                 playerConnection.player.setPreferredAudioDevice(device)
                 com.blazify.music.utils.BugReport.chosenOutput = device?.let { com.blazify.music.utils.BugReport.describe(it) }
-                com.blazify.music.utils.ProblemLog.note("Sound", "output picked in Blazify: " + (device?.let { com.blazify.music.utils.BugReport.describe(it) } ?: "automatic"))
+                com.blazify.music.utils.ProblemLog.note("Sound", "output picked in Pookify: " + (device?.let { com.blazify.music.utils.BugReport.describe(it) } ?: "automatic"))
                 selectedOutputId = device?.id
                 currentOutputName = device?.let { AudioOutput.nameFor(context, it) }
                     ?: AudioOutput.currentDeviceName(context)
@@ -1980,7 +1980,7 @@ fun ListenTogetherDialog(
                                 Spacer(modifier = Modifier.height(12.dp))
                                 val inviteLink =
                                     remember(room.roomCode) {
-                                        "https://rajendra7169.github.io/blazify/listen?code=${room.roomCode}"
+                                        "https://yukinaizanami.github.io/Pookify/listen?code=${room.roomCode}"
                                     }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

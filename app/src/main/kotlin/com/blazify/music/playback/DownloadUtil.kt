@@ -8,8 +8,11 @@ package com.blazify.music.playback
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.provider.DocumentsContract
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
+import androidx.media3.datasource.DataSpec
+import com.blazify.music.constants.CustomDownloadFolderUriKey
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
@@ -288,6 +291,7 @@ constructor(
                                     // fetch and store its lyrics now, while we still
                                     // have network.
                                     ensureLyricsAvailableOffline(download.request.id)
+                                    exportToCustomFolder(download.request.id)
                                 }
                                 Download.STATE_FAILED,
                                 Download.STATE_STOPPED,
@@ -424,6 +428,84 @@ constructor(
             Timber.tag(TAG).w(e, "Failed to cache offline lyrics for $songId")
         }
     }
+
+    private suspend fun exportToCustomFolder(songId: String) =
+        withContext(Dispatchers.IO) {
+            try {
+                val folderUriStr = context.dataStore.data.first()[CustomDownloadFolderUriKey].orEmpty()
+                if (folderUriStr.isBlank()) return@withContext
+
+                val treeUri = folderUriStr.toUri()
+                val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+
+                val song = database.song(songId).first()
+                val format = database.format(songId).first()
+                val rawTitle = song?.song?.title?.takeIf { it.isNotBlank() } ?: songId
+                val artistPart = song?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
+                val baseName = if (artistPart != null) "$artistPart - $rawTitle" else rawTitle
+                val safeName = baseName.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(120)
+
+                val mimeType = format?.mimeType?.takeIf { it.startsWith("audio/") } ?: "audio/mp4"
+                val ext = when {
+                    mimeType.contains("webm") || mimeType.contains("opus") -> "webm"
+                    mimeType.contains("ogg") -> "ogg"
+                    mimeType.contains("flac") -> "flac"
+                    mimeType.contains("mpeg") -> "mp3"
+                    else -> "m4a"
+                }
+                val fileName = "$safeName.$ext"
+
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)
+                val alreadyExists = context.contentResolver.query(
+                    childrenUri,
+                    arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    val col = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    var found = false
+                    while (col >= 0 && cursor.moveToNext()) {
+                        if (cursor.getString(col) == fileName) {
+                            found = true
+                            break
+                        }
+                    }
+                    found
+                } ?: false
+                if (alreadyExists) return@withContext
+
+                val createdUri = DocumentsContract.createDocument(
+                    context.contentResolver,
+                    parentDocUri,
+                    mimeType,
+                    fileName,
+                ) ?: return@withContext
+
+                val reader = CacheDataSource.Factory()
+                    .setCache(downloadCache)
+                    .setUpstreamDataSourceFactory(null)
+                    .createDataSource()
+                val spec = DataSpec.Builder().setUri(songId.toUri()).setKey(songId).build()
+                try {
+                    reader.open(spec)
+                    context.contentResolver.openOutputStream(createdUri)?.use { out ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = reader.read(buffer, 0, buffer.size)
+                            if (read <= 0) break
+                            out.write(buffer, 0, read)
+                        }
+                    }
+                } finally {
+                    runCatching { reader.close() }
+                }
+                Timber.tag(TAG).d("Exported $fileName to custom folder")
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "Failed to export $songId to custom folder")
+            }
+        }
 
     fun release() {
         scope.cancel()
