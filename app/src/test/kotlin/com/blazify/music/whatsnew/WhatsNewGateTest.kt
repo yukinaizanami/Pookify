@@ -146,5 +146,16 @@ class WhatsNewGateTest {
         assertEquals(versions.sortedWith { a, b -> com.blazify.music.utils.Updater.compareVersions(b, a) }, versions)
         val coreIds = WhatsNewCatalog.coreFeatures.map { it.id }
         assertEquals(coreIds.distinct(), coreIds)
+
+        val currentUpTo = WhatsNewCatalog.latestUpTo("0.0.9")
+        assertEquals(listOf("0.0.9"), currentUpTo.map { it.version })
+        val decision = WhatsNewGate.decide(
+            stored = "0.0.8",
+            current = "0.0.9",
+            freshInstall = false,
+            onboardingDone = true,
+            releases = WhatsNewCatalog.releases,
+        )
+        assertEquals(listOf("0.0.9"), decision.show.map { it.version })
     }
 }

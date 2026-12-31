@@ -1634,6 +1634,16 @@
     <string name="whats_new_card_position">%1$d of %2$d</string>
     <string name="whats_new_preview_popup" translatable="false">Show the popup (debug builds only)</string>
 
+    <string name="whats_new_poweramp_eq_title">Poweramp-style <annotation type="accent">32-band EQ</annotation> &amp; tone knobs</string>
+    <string name="whats_new_poweramp_eq_desc">Switch between 10-band and 32-band ISO (16 Hz – 20 kHz) with dedicated Bass/Treble shelves, stereo width, L/R balance, headphone crossfeed, and anti-clip limiter.</string>
+    <string name="whats_new_fidelity_sp_title">Live <annotation type="accent">Fidelity &amp; SP Score</annotation> telemetry</string>
+    <string name="whats_new_fidelity_sp_desc">Inspect genuine source Fidelity alongside live Signal Path Score — tracking 64-bit/32-bit Float DSP, USB DAC or Bluetooth routes, clock matching, and headroom.</string>
+    <string name="whats_new_usb_dac_title"><annotation type="accent">USB DAC</annotation>, AAudio &amp; Hi-Res buffer</string>
+    <string name="whats_new_usb_dac_desc">Choose AAudio Hi-Res, USB DAC Hardware Direct (Android 14+ bit-perfect), AudioTrack Hi-Res, target sample rate/bit depth, buffer size (20–250 ms), and DSP precision.</string>
+    <string name="whats_new_discord_spotify_title"><annotation type="accent">Discord</annotation> pause control, instant art &amp; Spotify</string>
+    <string name="whats_new_discord_spotify_desc">Pausing stops Discord status unless Show status when paused is enabled, album covers load without delay, and Listen on Spotify + Both buttons open cleanly.</string>
+    <string name="whats_new_manual_theme_title"><annotation type="accent">Manual #HEX theme</annotation> locks reliably</string>
+    <string name="whats_new_manual_theme_desc">Choosing a manual colour code or palette locks your theme so changing songs never overrides it.</string>
     <string name="whats_new_any_lyrics_title">A video from <annotation type="accent">any lyrics</annotation></string>
     <string name="whats_new_any_lyrics_desc">Lyrics without timing, like most Nepali and Hindi songs, can become a video too. Move the part until the words match the singing.</string>
     <string name="whats_new_wrapped_button_title"><annotation type="accent">Wrapped</annotation> is one tap away</string>
@@ -1685,8 +1695,8 @@
     <string name="whats_new_core_lyrics_desc">With translation and romanization, from the sources you choose.</string>
     <string name="whats_new_core_player_designs_title"><annotation type="accent">Seven player designs</annotation> to choose from</string>
     <string name="whats_new_core_player_designs_desc">Classic, Ring, Full Art, Record, Cassette, Radio and Video Art, coloured by the song.</string>
-    <string name="whats_new_core_equalizer_title">A <annotation type="accent">10-band equalizer</annotation> with presets</string>
-    <string name="whats_new_core_equalizer_desc">Drag each band, pick a preset, or import an AutoEQ profile for your headphones.</string>
+    <string name="whats_new_core_equalizer_title"><annotation type="accent">10/32-band Hi-Res EQ</annotation>, DAC &amp; Fidelity</string>
+    <string name="whats_new_core_equalizer_desc">Drag 10 or 32 ISO bands, dial rotary Bass/Treble knobs, view real Fidelity &amp; SP Scores, or drive USB DAC hardware direct.</string>
     <string name="whats_new_core_sleep_timer_title"><annotation type="accent">Sleep timer</annotation> stops the music for you</string>
     <string name="whats_new_core_sleep_timer_desc">Tap the moon in the player and pick the minutes, or stop at the end of the song.</string>
     <!-- "Blaze" stays as it is; only "Together" may be translated -->

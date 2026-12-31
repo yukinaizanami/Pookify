@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.9",
+    "versionName": "0.0.9",
+    "releaseDate": "2026-12-31T05:40:00Z",
+    "description": "## Highlights\n- **Updated In-App What's New:** Aligned What's New catalog (`0.0.9`) with Poweramp 32-Band EQ, Live Fidelity & SP Score, USB DAC/AAudio Hi-Res, Discord pause/Spotify/artwork fixes, and Manual `#HEX` theme locking so the What's New screen and post-update popup work on Pookify `0.0.x` releases."
+  },
+  {
     "tagName": "v0.0.8",
     "versionName": "0.0.8",
     "releaseDate": "2026-12-31T05:10:00Z",

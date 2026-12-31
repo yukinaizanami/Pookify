@@ -102,45 +102,53 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
-                version = "9.22.0",
+                version = "0.0.9",
                 entries =
                     listOf(
                         FeatureEntry(
-                            id = "any_lyrics_video",
-                            heading = R.string.whats_new_any_lyrics_title,
-                            description = R.string.whats_new_any_lyrics_desc,
-                            demo = DemoId.LYRIC_VIDEO,
-                            icon = R.drawable.lyric_movie,
-                            kind = FeatureKind.IMPROVED,
+                            id = "poweramp_32band_eq",
+                            heading = R.string.whats_new_poweramp_eq_title,
+                            description = R.string.whats_new_poweramp_eq_desc,
+                            demo = DemoId.EQUALIZER,
+                            icon = R.drawable.equalizer,
+                            kind = FeatureKind.NEW,
                         ),
                         FeatureEntry(
-                            id = "wrapped_button",
-                            heading = R.string.whats_new_wrapped_button_title,
-                            description = R.string.whats_new_wrapped_button_desc,
-                            demo = DemoId.WRAPPED,
-                            icon = R.drawable.celebration,
-                            kind = FeatureKind.IMPROVED,
-                        ),
-                        FeatureEntry(
-                            id = "report_language",
-                            heading = R.string.whats_new_report_language_title,
-                            description = R.string.whats_new_report_language_desc,
-                            demo = DemoId.REPORT,
-                            icon = R.drawable.translate,
-                            kind = FeatureKind.IMPROVED,
-                        ),
-                        FeatureEntry(
-                            id = "long_words",
-                            heading = R.string.whats_new_long_words_title,
-                            description = R.string.whats_new_long_words_desc,
+                            id = "fidelity_sp_score",
+                            heading = R.string.whats_new_fidelity_sp_title,
+                            description = R.string.whats_new_fidelity_sp_desc,
                             demo = DemoId.TAP_ICON,
-                            icon = R.drawable.library_music,
+                            icon = R.drawable.graphic_eq,
+                            kind = FeatureKind.NEW,
+                        ),
+                        FeatureEntry(
+                            id = "usb_dac_hires",
+                            heading = R.string.whats_new_usb_dac_title,
+                            description = R.string.whats_new_usb_dac_desc,
+                            demo = DemoId.TAP_ICON,
+                            icon = R.drawable.tune,
+                            kind = FeatureKind.NEW,
+                        ),
+                        FeatureEntry(
+                            id = "discord_spotify_pause",
+                            heading = R.string.whats_new_discord_spotify_title,
+                            description = R.string.whats_new_discord_spotify_desc,
+                            demo = DemoId.TAP_ICON,
+                            icon = R.drawable.discord,
+                            kind = FeatureKind.IMPROVED,
+                        ),
+                        FeatureEntry(
+                            id = "manual_theme_lock",
+                            heading = R.string.whats_new_manual_theme_title,
+                            description = R.string.whats_new_manual_theme_desc,
+                            demo = DemoId.LOOK_AND_FEEL,
+                            icon = R.drawable.palette,
                             kind = FeatureKind.FIXED,
                         ),
                     ),
             ),
             WhatsNewRelease(
-                version = "9.21.0",
+                version = "0.0.4",
                 entries =
                     listOf(
                         FeatureEntry(
@@ -158,26 +166,11 @@ object WhatsNewCatalog {
                             icon = R.drawable.playlist_add,
                         ),
                         FeatureEntry(
-                            id = "android_auto",
-                            heading = R.string.whats_new_android_auto_title,
-                            description = R.string.whats_new_android_auto_desc,
-                            demo = DemoId.CAR_SCREENS,
-                            icon = R.drawable.ic_android_auto,
-                            kind = FeatureKind.IMPROVED,
-                        ),
-                        FeatureEntry(
                             id = "wrapped",
                             heading = R.string.whats_new_wrapped_title,
                             description = R.string.whats_new_wrapped_desc,
                             demo = DemoId.WRAPPED,
                             icon = R.drawable.celebration,
-                        ),
-                        FeatureEntry(
-                            id = "year_video",
-                            heading = R.string.whats_new_year_video_title,
-                            description = R.string.whats_new_year_video_desc,
-                            demo = DemoId.YEAR_VIDEO,
-                            icon = R.drawable.slow_motion_video,
                         ),
                         FeatureEntry(
                             id = "together_page",
@@ -195,25 +188,10 @@ object WhatsNewCatalog {
                             icon = R.drawable.queue_music,
                             kind = FeatureKind.FIXED,
                         ),
-                        FeatureEntry(
-                            id = "languages",
-                            heading = R.string.whats_new_languages_title,
-                            description = R.string.whats_new_languages_desc,
-                            demo = DemoId.LANGUAGES,
-                            icon = R.drawable.translate,
-                        ),
-                        FeatureEntry(
-                            id = "report_problem",
-                            heading = R.string.whats_new_report_title,
-                            description = R.string.whats_new_report_desc,
-                            demo = DemoId.REPORT,
-                            icon = R.drawable.bug_report,
-                            kind = FeatureKind.IMPROVED,
-                        ),
                     ),
             ),
             WhatsNewRelease(
-                version = "9.20.0",
+                version = "0.0.1",
                 entries =
                     listOf(
                         FeatureEntry(
@@ -252,43 +230,6 @@ object WhatsNewCatalog {
                             demo = DemoId.KEEPS_PLAYING,
                             icon = R.drawable.queue_music,
                             kind = FeatureKind.FIXED,
-                        ),
-                        FeatureEntry(
-                            id = "video_art_finder",
-                            heading = R.string.whats_new_video_art_finder_title,
-                            description = R.string.whats_new_video_art_finder_desc,
-                            demo = DemoId.VIDEO_ART,
-                            icon = R.drawable.slow_motion_video,
-                            kind = FeatureKind.FIXED,
-                        ),
-                    ),
-            ),
-            WhatsNewRelease(
-                version = "9.19.0",
-                entries =
-                    listOf(
-                        FeatureEntry(
-                            id = "accounts",
-                            heading = R.string.whats_new_accounts_title,
-                            description = R.string.whats_new_accounts_desc,
-                            demo = DemoId.ACCOUNTS,
-                            icon = R.drawable.person,
-                        ),
-                        FeatureEntry(
-                            id = "queue_swipe",
-                            heading = R.string.whats_new_queue_swipe_title,
-                            description = R.string.whats_new_queue_swipe_desc,
-                            demo = DemoId.QUEUE_SWIPE,
-                            icon = R.drawable.swipe,
-                            kind = FeatureKind.IMPROVED,
-                        ),
-                        FeatureEntry(
-                            id = "recognition_wave",
-                            heading = R.string.whats_new_recognition_wave_title,
-                            description = R.string.whats_new_recognition_wave_desc,
-                            demo = DemoId.RECOGNITION,
-                            icon = R.drawable.sound_wave,
-                            kind = FeatureKind.IMPROVED,
                         ),
                     ),
             ),
