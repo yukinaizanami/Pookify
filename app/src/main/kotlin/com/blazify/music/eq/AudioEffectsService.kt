@@ -8,6 +8,7 @@ package com.blazify.music.eq
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.audiofx.BassBoost
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import androidx.core.content.edit
@@ -41,6 +42,7 @@ class AudioEffectsService @Inject constructor(
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var reverb: PresetReverb? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var sessionId: Int = 0
 
     private val _state = MutableStateFlow(
@@ -48,13 +50,14 @@ class AudioEffectsService @Inject constructor(
             bassBoost = prefs.getInt(KEY_BASS, 0),
             virtualizer = prefs.getInt(KEY_VIRTUAL, 0),
             reverbPreset = prefs.getInt(KEY_REVERB, PresetReverb.PRESET_NONE.toInt()),
+            loudnessBoostMb = prefs.getInt(KEY_LOUDNESS, DEFAULT_LOUDNESS_MB).coerceIn(0, MAX_LOUDNESS_MB),
         ),
     )
     val state: StateFlow<AudioEffectsState> = _state.asStateFlow()
 
     /** True when the device actually provides these effects. */
     val isSupported: Boolean
-        get() = bassBoost != null || virtualizer != null || reverb != null
+        get() = bassBoost != null || virtualizer != null || reverb != null || loudnessEnhancer != null
 
     /** Binds to a playback session; safe to call repeatedly with the same id. */
     @Synchronized
@@ -69,6 +72,8 @@ class AudioEffectsService @Inject constructor(
             .onFailure { Timber.w(it, "Virtualizer unavailable") }.getOrNull()
         reverb = runCatching { PresetReverb(EFFECT_PRIORITY, audioSessionId) }
             .onFailure { Timber.w(it, "PresetReverb unavailable") }.getOrNull()
+        loudnessEnhancer = runCatching { LoudnessEnhancer(audioSessionId) }
+            .onFailure { Timber.w(it, "LoudnessEnhancer unavailable") }.getOrNull()
 
         applyAll()
     }
@@ -78,9 +83,11 @@ class AudioEffectsService @Inject constructor(
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
         runCatching { reverb?.release() }
+        runCatching { loudnessEnhancer?.release() }
         bassBoost = null
         virtualizer = null
         reverb = null
+        loudnessEnhancer = null
         sessionId = 0
     }
 
@@ -107,10 +114,19 @@ class AudioEffectsService @Inject constructor(
         applyReverb()
     }
 
+    /** @param gainMb 0..1500 millibels (0.0 dB .. +15.0 dB) via native AudioFlinger LoudnessEnhancer. */
+    fun setLoudnessBoost(gainMb: Int) {
+        val clamped = gainMb.coerceIn(0, MAX_LOUDNESS_MB)
+        _state.value = _state.value.copy(loudnessBoostMb = clamped)
+        prefs.edit { putInt(KEY_LOUDNESS, clamped) }
+        applyLoudnessEnhancer()
+    }
+
     private fun applyAll() {
         applyBassBoost()
         applyVirtualizer()
         applyReverb()
+        applyLoudnessEnhancer()
     }
 
     private fun applyBassBoost() {
@@ -146,14 +162,26 @@ class AudioEffectsService @Inject constructor(
         }.onFailure { Timber.w(it, "Could not apply reverb") }
     }
 
+    private fun applyLoudnessEnhancer() {
+        val effect = loudnessEnhancer ?: return
+        val gainMb = _state.value.loudnessBoostMb
+        runCatching {
+            effect.setTargetGain(gainMb)
+            effect.enabled = gainMb > 0
+        }.onFailure { Timber.w(it, "Could not apply loudness enhancer") }
+    }
+
     private companion object {
         // Above zero so we outrank a passive system effect, but not so high that
         // we fight a foreground equalizer app the user opened deliberately.
         const val EFFECT_PRIORITY = 1
         const val MAX_STRENGTH = 1000
+        const val MAX_LOUDNESS_MB = 1500
+        const val DEFAULT_LOUDNESS_MB = 300
         const val KEY_BASS = "bass_boost"
         const val KEY_VIRTUAL = "virtualizer"
         const val KEY_REVERB = "reverb_preset"
+        const val KEY_LOUDNESS = "loudness_boost_mb"
     }
 }
 
@@ -161,4 +189,5 @@ data class AudioEffectsState(
     val bassBoost: Int = 0,
     val virtualizer: Int = 0,
     val reverbPreset: Int = 0,
+    val loudnessBoostMb: Int = 300,
 )

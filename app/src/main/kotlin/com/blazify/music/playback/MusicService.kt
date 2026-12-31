@@ -7465,7 +7465,7 @@ class MusicService :
         /** How often a song given up on for want of a connection may start again by itself. */
         const val MAX_AUTO_RESUMES = 2
 
-        private const val MAX_GAIN_MB = 300 // Maximum gain in millibels (3 dB)
+        private const val MAX_GAIN_MB = 800 // Maximum gain in millibels (+8 dB)
         private const val MIN_GAIN_MB = -1500 // Minimum gain in millibels (-15 dB)
 
         private const val TAG = "MusicService"

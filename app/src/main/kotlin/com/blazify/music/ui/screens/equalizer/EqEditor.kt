@@ -83,6 +83,7 @@ fun EqEditor(
     onPresetSelected: (String) -> Unit,
     onReset: () -> Unit,
     effects: AudioEffectsState,
+    onLoudnessBoostChange: (Int) -> Unit = {},
     onBassBoostChange: (Int) -> Unit,
     onVirtualizerChange: (Int) -> Unit,
     onReverbChange: (Int) -> Unit,
@@ -224,11 +225,32 @@ fun EqEditor(
             },
         )
         Slider(
-            value = preamp.toFloat(),
+            value = preamp.toFloat().coerceIn(-GAIN_RANGE, 15f),
             onValueChange = { onPreampChange(it.toDouble()) },
-            valueRange = -GAIN_RANGE..GAIN_RANGE,
+            valueRange = -GAIN_RANGE..15f,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         )
+
+        // Poweramp-style Output Volume / Loudness Boost (native AudioFlinger LoudnessEnhancer)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Volume Boost (Poweramp Loudness)",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (effects.loudnessBoostMb <= 0) "Off" else "+%.1f dB".format(effects.loudnessBoostMb / 100f),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (effects.loudnessBoostMb > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Slider(
+                value = effects.loudnessBoostMb.toFloat(),
+                onValueChange = { onLoudnessBoostChange(it.roundToInt()) },
+                valueRange = 0f..1500f,
+            )
+        }
 
         // Poweramp-style Stereo Stage (Width & L/R Balance)
         SectionHeader(

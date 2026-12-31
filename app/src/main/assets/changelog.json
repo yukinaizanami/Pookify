@@ -1,5 +1,29 @@
 [
   {
+    "tagName": "v0.0.14",
+    "versionName": "0.0.14",
+    "releaseDate": "2026-12-31T12:15:00Z",
+    "description": "## Highlights\n- **Poweramp-Grade Volume & Audio Quality:** Added native AudioFlinger `LoudnessEnhancer` output boost (`0` to `+15.0 dB` with quick `Vol` chip & slider), fixed flat-band Preamp DSP boost (`-12` to `+15 dB`), increased normalization positive headroom to `+8 dB`, and added the 1-tap **Poweramp** clarity profile.\n- **Kafka Kuru-Kuru Update Animation:** Replaced the release prompt rocket animation with the animated Kafka kuru-kuru GIF.\n- **Pookify Branding & About Polish:** Removed remaining Blazify icons/metadata, kept **Green Yuri** (`kinioto-anime.com/en/`), GitHub, Instagram, and Buy Me a Coffee in About, and fixed recognition task cancellation & Spotify cache initialization."
+  },
+  {
+    "tagName": "v0.0.13",
+    "versionName": "0.0.13",
+    "releaseDate": "2026-12-31T11:36:00Z",
+    "description": "## Highlights\n- Added the **Green Yuri** website link (`https://kinioto-anime.com/en/`) to the About screen alongside **GitHub**, **@yukinaizanami**, and **Buy me a coffee**."
+  },
+  {
+    "tagName": "v0.0.12",
+    "versionName": "0.0.12",
+    "releaseDate": "2026-12-31T08:13:00Z",
+    "description": "## Highlights\n- **In-Device & External Song Recognition:** Choose **In this device** (internal playback capture) or **External** (microphone), and search by **Music**, **Rhythm**, or **Both** for smarter matching."
+  },
+  {
+    "tagName": "v0.0.11",
+    "versionName": "0.0.11",
+    "releaseDate": "2026-12-31T07:52:00Z",
+    "description": "## Highlights\n- Fixed internal & microphone audio recognition capture and updated About Support links."
+  },
+  {
     "tagName": "v0.0.10",
     "versionName": "0.0.10",
     "releaseDate": "2026-12-31T06:00:00Z",

@@ -38,6 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Smart progressive music & rhythm recognition service:
@@ -61,6 +62,7 @@ object MusicRecognitionService {
     val recognitionStatus: StateFlow<RecognitionStatus> = _recognitionStatus.asStateFlow()
 
     var resultSavedExternally: Boolean = false
+    private val cancelled = AtomicBoolean(false)
 
     fun hasRecordPermission(context: Context): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -150,6 +152,7 @@ object MusicRecognitionService {
         bufferSize: Int,
         mode: RecognitionMode,
     ): RecognitionStatus = withContext(Dispatchers.IO) {
+        cancelled.set(false)
         _recognitionStatus.value = RecognitionStatus.Listening
         Timber.tag(TAG).d("Starting smart progressive recognition (mode=%s)", mode)
 
@@ -167,7 +170,7 @@ object MusicRecognitionService {
                 try {
                     audioRecord.startRecording()
 
-                    while (isActive) {
+                    while (isActive && !cancelled.get()) {
                         val elapsed = System.currentTimeMillis() - startTime
                         if (elapsed >= MAX_RECORDING_MS) break
 
@@ -212,16 +215,22 @@ object MusicRecognitionService {
                     runCatching { audioRecord.release() }
                 }
 
-                if (earlyResult == null && activeProbe != null) {
+                val pending = activeProbe
+                if (earlyResult == null && pending != null && !cancelled.get()) {
                     _recognitionStatus.value = RecognitionStatus.Processing
-                    activeProbe!!.await().fold(
+                    pending.await().fold(
                         onSuccess = { earlyResult = it },
                         onFailure = { lastFailure = it },
                     )
                 }
 
+                if (cancelled.get()) {
+                    activeProbe?.cancel()
+                    return@coroutineScope
+                }
+
                 val fullPcm = captured.toByteArray()
-                if (earlyResult == null && isActive) {
+                if (earlyResult == null && isActive && !cancelled.get()) {
                     val (_, fullPeak) = AudioResampler.computeRmsAndPeak(fullPcm)
                     if (fullPeak < SILENCE_PEAK_THRESHOLD) {
                         _recognitionStatus.value = RecognitionStatus.NoMatch(
@@ -237,12 +246,14 @@ object MusicRecognitionService {
                 }
 
                 // Smart fallback: in BOTH or RHYTHM mode, retry with band-pass noise filtering (200Hz-5.5kHz)
-                if (earlyResult == null && isActive && mode != RecognitionMode.MUSIC) {
+                if (earlyResult == null && isActive && !cancelled.get() && mode != RecognitionMode.MUSIC) {
                     querySnapshot(fullPcm, bandPass = true).fold(
                         onSuccess = { earlyResult = it },
                         onFailure = { lastFailure = it },
                     )
                 }
+
+                if (cancelled.get()) return@coroutineScope
 
                 val winner = earlyResult
                 if (winner != null) {
@@ -333,22 +344,21 @@ object MusicRecognitionService {
 
     private fun cacheRecognizedSpotifyMetadata(context: Context, result: RecognitionResult) {
         val spId = result.spotifyUrl?.let { SpotifyTrackCache.parseTrackId(it) }.orEmpty()
-        val key = result.youtubeVideoId?.takeIf { it.isNotBlank() } ?: "SHAZAM_${result.trackId}"
-        if (spId.isNotBlank() || result.title.isNotBlank()) {
+        if (spId.isNotBlank()) {
+            val key = result.youtubeVideoId?.takeIf { it.isNotBlank() } ?: "SHAZAM_${result.trackId}"
             SpotifyTrackCache.init(context)
-            if (spId.isNotBlank()) {
-                SpotifyTrackCache.put(
-                    songId = key,
-                    spotifyId = spId,
-                    spotifyName = result.title,
-                    artists = result.artist,
-                )
-            }
+            SpotifyTrackCache.put(
+                songId = key,
+                spotifyId = spId,
+                spotifyName = result.title,
+                artists = result.artist,
+            )
         }
     }
 
     fun reset() {
         Timber.tag(TAG).d("Recognition state reset")
+        cancelled.set(true)
         _recognitionStatus.value = RecognitionStatus.Ready
         resultSavedExternally = false
     }

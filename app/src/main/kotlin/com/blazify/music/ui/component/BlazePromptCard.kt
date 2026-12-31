@@ -106,7 +106,8 @@ fun BlazePromptCard(
     title: String,
     onDismissRequest: () -> Unit,
     buttons: PromptButtons,
-    art: DrawScope.(time: Float) -> Unit,
+    art: DrawScope.(time: Float) -> Unit = {},
+    artContent: (@Composable (size: Dp, time: Float) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -131,6 +132,7 @@ fun BlazePromptCard(
             buttons = buttons,
             time = time,
             art = art,
+            artContent = artContent,
             content = content,
             modifier =
                 Modifier.graphicsLayer {
@@ -152,6 +154,7 @@ internal fun PromptCardLayout(
     time: Float,
     art: DrawScope.(time: Float) -> Unit,
     modifier: Modifier = Modifier,
+    artContent: (@Composable (size: Dp, time: Float) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
@@ -209,7 +212,11 @@ internal fun PromptCardLayout(
                 }
             }
         }
-        Canvas(Modifier.size(sizes.art)) { art(time) }
+        if (artContent != null) {
+            artContent(sizes.art, time)
+        } else {
+            Canvas(Modifier.size(sizes.art)) { art(time) }
+        }
     }
 }
 

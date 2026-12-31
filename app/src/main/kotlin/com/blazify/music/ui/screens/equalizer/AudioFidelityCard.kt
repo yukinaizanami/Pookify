@@ -76,6 +76,7 @@ fun AudioFidelityCard(
     bassBoost: Int,
     virtualizer: Int,
     reverbPreset: Int,
+    loudnessBoostMb: Int = 0,
     onApplyClarity: (AudioFidelityEngine.ClarityProfile) -> Unit,
     onBassKnobChange: (Float) -> Unit,
     onTrebleKnobChange: (Float) -> Unit,
@@ -84,6 +85,7 @@ fun AudioFidelityCard(
     onBassBoostToggle: (Int) -> Unit,
     onVirtualizerToggle: (Int) -> Unit,
     onReverbToggle: (Int) -> Unit,
+    onLoudnessBoostToggle: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val (hiResEnabled, onHiResChange) = rememberPreference(HiResFloatOutputKey, true)
@@ -208,7 +210,8 @@ fun AudioFidelityCard(
 
             val statusLine = spReport?.bottleneckNote ?: run {
                 val limStatus = if (limiterEnabled) "Limiter ON" else "Limiter OFF"
-                "$dspPrecisionLabel • $limStatus • Preamp ${String.format("%.1f", preampDb)} dB"
+                val volTag = if (loudnessBoostMb > 0) " • Vol +${String.format("%.1f", loudnessBoostMb / 100f)} dB" else ""
+                "$dspPrecisionLabel • $limStatus • Preamp ${String.format("%.1f", preampDb)} dB$volTag"
             }
             Spacer(Modifier.height(2.dp))
             Text(
@@ -241,12 +244,17 @@ fun AudioFidelityCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // Quick Reverb / Stereo Width / Crossfeed pills
+            // Quick Loudness / Stereo Width / Bass / Reverb / Crossfeed pills
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                QuickAudioChip(
+                    label = if (loudnessBoostMb > 0) "Vol +${String.format("%.1f", loudnessBoostMb / 100f)} dB" else "Vol Boost",
+                    active = loudnessBoostMb > 0,
+                    onClick = { onLoudnessBoostToggle(if (loudnessBoostMb > 0) 0 else 600) },
+                )
                 QuickAudioChip(
                     label = if (virtualizer > 0) "Stereo ${virtualizer / 10}%" else "Stereo Width",
                     active = virtualizer > 0,
@@ -302,7 +310,8 @@ fun AudioFidelityCard(
                     val active = eqEnabled &&
                         kotlin.math.abs(preampDb - profile.preampDb) < 0.15 &&
                         bassBoost == profile.bassBoost &&
-                        virtualizer == profile.virtualizer
+                        virtualizer == profile.virtualizer &&
+                        loudnessBoostMb == profile.loudnessBoostMb
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,

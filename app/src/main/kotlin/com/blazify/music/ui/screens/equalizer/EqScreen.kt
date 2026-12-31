@@ -217,6 +217,7 @@ fun EqScreen(
                     bassBoost = effects.bassBoost,
                     virtualizer = effects.virtualizer,
                     reverbPreset = effects.reverbPreset,
+                    loudnessBoostMb = effects.loudnessBoostMb,
                     onApplyClarity = viewModel::applyClarityProfile,
                     onBassKnobChange = viewModel::setBassKnob,
                     onTrebleKnobChange = viewModel::setTrebleKnob,
@@ -225,6 +226,7 @@ fun EqScreen(
                     onBassBoostToggle = viewModel::setBassBoost,
                     onVirtualizerToggle = viewModel::setVirtualizer,
                     onReverbToggle = viewModel::setReverbPreset,
+                    onLoudnessBoostToggle = viewModel::setLoudnessBoost,
                 )
                 EqEditor(
                     enabled = state.eqEnabled,
@@ -245,6 +247,7 @@ fun EqScreen(
                     onPresetSelected = viewModel::selectPreset,
                     onReset = viewModel::resetBands,
                     effects = effects,
+                    onLoudnessBoostChange = viewModel::setLoudnessBoost,
                     onBassBoostChange = viewModel::setBassBoost,
                     onVirtualizerChange = viewModel::setVirtualizer,
                     onReverbChange = viewModel::setReverbPreset,

@@ -62,6 +62,8 @@ class EQViewModel @Inject constructor(
 
     fun setReverbPreset(preset: Int) = audioEffectsService.setReverbPreset(preset)
 
+    fun setLoudnessBoost(gainMb: Int) = audioEffectsService.setLoudnessBoost(gainMb)
+
     private val _state = MutableStateFlow(EQState())
     val state: StateFlow<EQState> = _state.asStateFlow()
 
@@ -207,7 +209,7 @@ class EQViewModel @Inject constructor(
     }
 
     fun setPreamp(preamp: Double) {
-        _state.update { it.copy(preamp = preamp.coerceIn(-12.0, 12.0), eqEnabled = true) }
+        _state.update { it.copy(preamp = preamp.coerceIn(-12.0, 15.0), eqEnabled = true) }
         applyBandEditor()
     }
 
@@ -230,6 +232,7 @@ class EQViewModel @Inject constructor(
         }
         audioEffectsService.setBassBoost(profile.bassBoost)
         audioEffectsService.setVirtualizer(profile.virtualizer)
+        audioEffectsService.setLoudnessBoost(profile.loudnessBoostMb)
         applyBandEditor()
     }
 

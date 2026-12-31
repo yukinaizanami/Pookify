@@ -6,12 +6,18 @@
 package com.blazify.music.ui.component
 
 import android.content.Intent
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
+import android.widget.ImageView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -27,11 +33,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -125,7 +131,6 @@ fun UpdateDialog(
     }
 
     val version = release.tagName.removePrefix("v")
-    val logo = ImageBitmap.imageResource(R.drawable.blaze_logo_white)
     val later = stringResource(R.string.update_later)
     val buttons =
         when (val s = stage) {
@@ -167,7 +172,7 @@ fun UpdateDialog(
             },
         onDismissRequest = { if (stage !is Stage.Downloading) onDismiss() },
         buttons = buttons,
-        art = { time -> drawRocket(time, logo) },
+        artContent = { size, time -> KafkaKuruArt(time = time, modifier = Modifier.size(size)) },
     ) {
         Column(
             modifier =
@@ -251,6 +256,62 @@ private fun openDownloads(context: android.content.Context) {
                     )
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
+        }
+    }
+}
+
+@Composable
+private fun KafkaKuruArt(
+    time: Float,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val drawable = remember {
+            runCatching {
+                val source = ImageDecoder.createSource(context.resources, R.raw.kafka_kuru)
+                ImageDecoder.decodeDrawable(source)
+            }.getOrNull()
+        }
+        if (drawable is AnimatedImageDrawable) {
+            DisposableEffect(drawable) {
+                drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                drawable.start()
+                onDispose { drawable.stop() }
+            }
+            AndroidView(
+                modifier = modifier,
+                factory = { ctx ->
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setImageDrawable(drawable)
+                    }
+                },
+            )
+            return
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    val movie = remember {
+        runCatching {
+            context.resources.openRawResource(R.raw.kafka_kuru).use { android.graphics.Movie.decodeStream(it) }
+        }.getOrNull()
+    }
+    if (movie != null && movie.duration() > 0 && movie.width() > 0 && movie.height() > 0) {
+        Canvas(modifier = modifier) {
+            val dur = movie.duration().coerceAtLeast(1)
+            val ms = ((time * 6000f).toInt()) % dur
+            movie.setTime(ms)
+            val scale = minOf(size.width / movie.width(), size.height / movie.height())
+            val dx = (size.width - movie.width() * scale) / 2f
+            val dy = (size.height - movie.height() * scale) / 2f
+            val canvas = drawContext.canvas.nativeCanvas
+            canvas.save()
+            canvas.translate(dx, dy)
+            canvas.scale(scale, scale)
+            movie.draw(canvas, 0f, 0f)
+            canvas.restore()
         }
     }
 }

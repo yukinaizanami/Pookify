@@ -249,7 +249,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val settings = dspSettings
         val eqActive = !settings.bitExactBypass && equalizerEnabled && filters.isNotEmpty()
-        if (!eqActive && !settings.hasActiveProcessing) {
+        val hasPreamp = !settings.bitExactBypass && equalizerEnabled && abs(preampGain - 1.0) > 0.001
+        if (!eqActive && !hasPreamp && !settings.hasActiveProcessing) {
             val remaining = inputBuffer.remaining()
             if (remaining == 0) return
             replaceOutputBuffer(remaining)
@@ -330,7 +331,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         val frameCount = input.remaining() / (bps * channelCount)
         val activeEq = if (eqActive) filters else emptyList()
         val activeTone = toneFilters
-        val preamp = if (eqActive) preampGain else 1.0
+        val preamp = if (!settings.bitExactBypass && equalizerEnabled) preampGain else 1.0
         val width = settings.stereoWidth.coerceIn(0.0, 2.0)
         val balance = settings.stereoBalance.coerceIn(-1.0, 1.0)
         val leftBalGain = (1.0 - balance).coerceIn(0.0, 1.0)

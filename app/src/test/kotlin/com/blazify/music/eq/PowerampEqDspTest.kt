@@ -258,4 +258,36 @@ class PowerampEqDspTest {
         assertEquals("Clip Risk", clippingBtSp.tier)
         assertTrue("Clipping + 16-bit BT compat should penalize SP score sharply: ${clippingBtSp.spScore}", clippingBtSp.spScore < 50)
     }
+
+    @Test
+    fun processor_appliesPreampWithFlatBands_andLimitsLoudPeaks() {
+        val processor = CustomEqualizerAudioProcessor()
+        processor.applyProfile(ParametricEQ(preamp = 9.0, bands = emptyList()))
+        processor.applyDspSettings(
+            CustomEqualizerAudioProcessor.DspSettings(
+                limiterEnabled = true,
+            ),
+        )
+        val fmt = AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT)
+        processor.configure(fmt)
+
+        val frames = 64
+        val input = ByteBuffer.allocateDirect(frames * 2 * 4).order(ByteOrder.nativeOrder())
+        repeat(frames) {
+            input.putFloat(0.25f)
+            input.putFloat(-0.25f)
+        }
+        input.flip()
+
+        processor.queueInput(input)
+        val out = processor.output
+        assertEquals(frames * 2 * 4, out.remaining())
+        val firstL = out.float
+        val firstR = out.float
+        assertTrue("Preamp +9 dB should amplify flat input cleanly above 0.45f, got $firstL", firstL > 0.45f && firstL <= 1.0f)
+        assertTrue("Negative channel should remain symmetric and limited, got $firstR", firstR < -0.45f && firstR >= -1.0f)
+
+        val poweramp = AudioFidelityEngine.CLARITY_PROFILES.first { it.id == "poweramp" }
+        assertTrue(poweramp.preampDb > 0.0 && poweramp.loudnessBoostMb > 0)
+    }
 }

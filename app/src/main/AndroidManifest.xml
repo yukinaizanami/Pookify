@@ -108,8 +108,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" />
-                <data android:host="rajendra7169.github.io" />
-                <data android:pathPrefix="/blazify/listen" />
+                <data android:host="yukinaizanami.github.io" />
+                <data android:pathPrefix="/pookify/listen" />
             </intent-filter>
 
             <!-- A playlist somebody shared. The page it lands on hands over to the scheme
@@ -122,8 +122,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" />
-                <data android:host="rajendra7169.github.io" />
-                <data android:pathPrefix="/blazify/playlist" />
+                <data android:host="yukinaizanami.github.io" />
+                <data android:pathPrefix="/pookify/playlist" />
             </intent-filter>
 
             <intent-filter>
@@ -132,6 +132,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
+                <data android:scheme="pookify" />
                 <data android:scheme="blazify" />
                 <data android:host="playlist" />
             </intent-filter>
@@ -143,6 +144,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
+                <data android:scheme="pookify" />
                 <data android:scheme="blazify" />
                 <data android:host="listen" />
             </intent-filter>

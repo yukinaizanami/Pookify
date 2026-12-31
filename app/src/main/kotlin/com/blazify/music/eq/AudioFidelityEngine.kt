@@ -65,35 +65,49 @@ object AudioFidelityEngine {
         val preampDb: Double,
         val bassBoost: Int,
         val virtualizer: Int,
+        val loudnessBoostMb: Int = 0,
     )
 
     val CLARITY_PROFILES = listOf(
+        ClarityProfile(
+            id = "poweramp",
+            label = "Poweramp",
+            description = "Signature punch, crisp highs & studio loudness",
+            gains = listOf(3.0, 2.5, 0.5, -0.5, 0.0, 1.0, 2.0, 3.0, 3.0, 2.5),
+            preampDb = 3.5,
+            bassBoost = 380,
+            virtualizer = 220,
+            loudnessBoostMb = 600,
+        ),
         ClarityProfile(
             id = "clarity",
             label = "Clarity",
             description = "Crisp vocals, airy highs, clean low-mids",
             gains = listOf(0.5, 0.0, -1.0, -1.5, 0.5, 1.5, 2.5, 3.0, 2.5, 2.0),
-            preampDb = -3.0,
+            preampDb = 1.5,
             bassBoost = 0,
             virtualizer = 220,
+            loudnessBoostMb = 300,
         ),
         ClarityProfile(
             id = "hifi",
             label = "Hi-Fi",
             description = "Balanced studio curve with gentle stereo width",
             gains = listOf(1.5, 1.0, 0.0, -0.5, 0.0, 0.5, 1.0, 1.8, 2.0, 1.5),
-            preampDb = -2.5,
+            preampDb = 2.0,
             bassBoost = 120,
             virtualizer = 160,
+            loudnessBoostMb = 250,
         ),
         ClarityProfile(
             id = "punch",
             label = "Punch",
             description = "Tight sub-bass kick with sparkling detail",
             gains = listOf(3.5, 3.0, 1.0, -1.0, -0.5, 0.5, 1.5, 2.5, 2.5, 2.0),
-            preampDb = -4.0,
+            preampDb = 2.5,
             bassBoost = 350,
             virtualizer = 120,
+            loudnessBoostMb = 450,
         ),
         ClarityProfile(
             id = "reference",
@@ -103,6 +117,7 @@ object AudioFidelityEngine {
             preampDb = 0.0,
             bassBoost = 0,
             virtualizer = 0,
+            loudnessBoostMb = 0,
         ),
     )
 
