@@ -248,50 +248,6 @@ fun AboutScreen(
                         fontSize = 14.sp,
                     )
                 }
-
-                Spacer(Modifier.height(10.dp))
-
-                FilledTonalButton(
-                    onClick = { uriHandler.openUri(DESKTOP_URL) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.github),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "Pookify Desktop (DMG • EXE • AppImage)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                FilledTonalButton(
-                    onClick = { uriHandler.openUri(DISCORD_URL) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.discord),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "Support",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                    )
-                }
             }
         }
 
