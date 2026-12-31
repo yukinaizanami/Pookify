@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.8",
+    "versionName": "0.0.8",
+    "releaseDate": "2026-12-31T05:10:00Z",
+    "description": "## Highlights\n- **Legit Fidelity & SP Score Telemetry:** Side-by-side **FIDELITY** (source codec/bit-depth/sample-rate) and **SP SCORE** (live 64-bit/32-bit float DSP precision, anti-clip headroom, sample-rate clock match, and hardware USB DAC/Bluetooth route) powered by live ExoPlayer decoded PCM telemetry.\n- **Discord Pause & Artwork Fixes:** Pausing music now stops Discord Rich Presence immediately unless **Show status when paused** is enabled in Discord Settings; faster zero-delay album cover resolution with batch external-asset caching and next-track pre-warming.\n- **Working Listen on Spotify + Both Buttons:** Clean `%20`-encoded Spotify search URLs, automatic background Spotify track ID linking, native Spotify app deep-linking, and a new **Both (YouTube Music + Spotify)** Listen Button option.\n- **Manual Theme Lock:** Selecting Manual hex/palette now locks `DynamicThemeKey` off reliably."
+  },
+  {
     "tagName": "v0.0.7",
     "versionName": "0.0.7",
     "releaseDate": "2026-12-31T04:45:00Z",

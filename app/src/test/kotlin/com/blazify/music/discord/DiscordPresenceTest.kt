@@ -224,5 +224,25 @@ class DiscordPresenceTest {
         )
         assertEquals("Listen on Spotify", linked.button1Label)
         assertEquals("https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8", linked.button1Url)
+
+        val both = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "Rick Astley",
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "Never Gonna Give You Up (Official Video)",
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = false,
+            listenPlatform = "both",
+            isPlaying = false,
+        )
+        assertEquals("Listen on YouTube Music", both.button1Label)
+        assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", both.button1Url)
+        assertEquals("Listen on Spotify", both.button2Label)
+        assertTrue(both.button2Url!!.contains("%20"))
+        assertFalse(both.button2Url!!.contains("+"))
+        assertFalse(both.button2Url!!.contains("Official"))
+        assertTrue(both.state!!.startsWith("Paused"))
     }
 }

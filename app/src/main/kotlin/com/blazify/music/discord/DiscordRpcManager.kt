@@ -55,6 +55,8 @@ object DiscordRpcManager {
 
     @Volatile private var currentSongId: String? = null
     @Volatile private var currentIsPlaying: Boolean = false
+    @Volatile private var lastLargeImageUrl: String? = null
+    @Volatile private var lastSmallImageUrl: String? = null
     private val currentActivityId = AtomicLong(0L)
     @Volatile private var imageResolutionJob: Job? = null
     @Volatile private var currentActivityHadImages: Boolean = false
@@ -80,6 +82,15 @@ object DiscordRpcManager {
         _settingsChanged.value++
         currentSongId = null
         currentIsPlaying = false
+    }
+
+    fun prefetchImages(imageUrls: List<String>) {
+        val currentToken = accessToken ?: return
+        val uncached = imageUrls.filter { it.isNotBlank() && DiscordExternalAssets.getCached(it) == null }
+        if (uncached.isEmpty()) return
+        scope.launch {
+            DiscordExternalAssets.resolveBatch(uncached, currentAppId(), authHeader(currentToken))
+        }
     }
 
     enum class Status { Disconnected, Authorizing, Connected }
@@ -375,8 +386,8 @@ object DiscordRpcManager {
         }
 
         val stateChanged = songId != currentSongId || isPlaying != currentIsPlaying ||
-            (activity.largeImage != null && activity.largeImage != lastActivity?.largeImage) ||
-            (activity.smallImage != null && activity.smallImage != lastActivity?.smallImage)
+            (activity.largeImage != null && activity.largeImage != lastLargeImageUrl) ||
+            (activity.smallImage != null && activity.smallImage != lastSmallImageUrl)
 
         val now = System.currentTimeMillis()
         if (!stateChanged &&
@@ -387,8 +398,11 @@ object DiscordRpcManager {
         }
         lastActivitySentAtMs = now
 
+        val prevSongId = currentSongId
         currentSongId = songId
         currentIsPlaying = isPlaying
+        lastLargeImageUrl = activity.largeImage
+        lastSmallImageUrl = activity.smallImage
         currentActivityId.incrementAndGet()
         currentActivityHadImages = !activity.largeImage.isNullOrEmpty() || !activity.smallImage.isNullOrEmpty()
 
@@ -400,82 +414,26 @@ object DiscordRpcManager {
                 add(activity.button2Label to activity.button2Url)
             }
         }
-        val payloadNoImages = DiscordPresence.buildActivity(
-            name = activity.name.orEmpty(),
-            type = activityTypeToEnum(activity.activityType),
-            details = activity.details,
-            state = activity.state,
-            startMs = activity.startTimestamp.takeIf { it > 0L },
-            endMs = activity.endTimestamp?.takeIf { it > 0L },
-            detailsUrl = activity.detailsUrl,
-            stateUrl = activity.stateUrl,
-            largeUrl = activity.largeUrl,
-            statusDisplayType = activity.statusDisplayType,
-            buttons = buttons,
-        )
 
-        lastActivity = payloadNoImages
-
-        try {
-            val presenceJson = DiscordPresence.buildPresenceUpdate(
-                status = status,
-                activities = listOf(payloadNoImages),
-            )
-            Timber.tag(TAG).i("setActivity: sending (type=%d, name=%s, details=%s, state=%s, songId=%s, isPlaying=%s, buttons=%d)",
-                activity.activityType, activity.name, activity.details, activity.state, songId, isPlaying, buttons.size)
-            gateway.presenceUpdate(presenceJson)
-        } catch (e: IllegalStateException) {
-            Timber.tag(TAG).w(e, "setActivity: gateway not open")
-        } catch (e: Throwable) {
-            Timber.tag(TAG).e(e, "setActivity: send failed")
-        }
-
-        imageResolutionJob?.cancel()
-
-        val currentToken = accessToken ?: return
         val largeImageUrl = activity.largeImage
         val smallImageUrl = activity.smallImage
-        if (largeImageUrl.isNullOrEmpty() && smallImageUrl.isNullOrEmpty()) return
+        val cachedLarge = DiscordExternalAssets.getCached(largeImageUrl)
+        val cachedSmall = DiscordExternalAssets.getCached(smallImageUrl)
+        val currentToken = accessToken
+        val pendingUrls = buildList {
+            if (!largeImageUrl.isNullOrEmpty() && cachedLarge == null) add(largeImageUrl)
+            if (!smallImageUrl.isNullOrEmpty() && cachedSmall == null) add(smallImageUrl)
+        }
 
-        Timber.tag(TAG).d(
-            "setActivity: resolving images — large=%s, small=%s",
-            largeImageUrl?.take(80),
-            smallImageUrl?.take(80),
-        )
-
-        val activityIdAtLaunch = currentActivityId.get()
-        val songIdAtLaunch = songId
-
-        imageResolutionJob = scope.launch {
-            val tokenHeader = authHeader(currentToken)
-            val largeResolved = if (!largeImageUrl.isNullOrEmpty()) {
-                DiscordExternalAssets.resolve(largeImageUrl, currentAppId(), tokenHeader)
-            } else null
-            val smallResolved = if (!smallImageUrl.isNullOrEmpty()) {
-                DiscordExternalAssets.resolve(smallImageUrl, currentAppId(), tokenHeader)
-            } else null
-
-            if (largeResolved == null && smallResolved == null) {
-                Timber.tag(TAG).i("setActivity: image resolution returned null, keeping text-only presence")
-                return@launch
-            }
-
-            if (activityIdAtLaunch != currentActivityId.get()) {
-                Timber.tag(TAG).i(
-                    "setActivity: stale image resolution (launched activityId=%d, current=%d), skipping re-send",
-                    activityIdAtLaunch, currentActivityId.get(),
-                )
-                return@launch
-            }
-
-            val payloadWithImages = DiscordPresence.buildActivity(
+        fun sendPayload(largeImg: String?, smallImg: String?) {
+            val payload = DiscordPresence.buildActivity(
                 name = activity.name.orEmpty(),
                 type = activityTypeToEnum(activity.activityType),
                 details = activity.details,
                 state = activity.state,
-                largeImage = largeResolved,
+                largeImage = largeImg,
                 largeText = activity.largeText,
-                smallImage = smallResolved,
+                smallImage = smallImg,
                 smallText = activity.smallText,
                 startMs = activity.startTimestamp.takeIf { it > 0L },
                 endMs = activity.endTimestamp?.takeIf { it > 0L },
@@ -485,20 +443,63 @@ object DiscordRpcManager {
                 statusDisplayType = activity.statusDisplayType,
                 buttons = buttons,
             )
-
-            lastActivity = payloadWithImages
-
+            lastActivity = payload
             try {
                 val presenceJson = DiscordPresence.buildPresenceUpdate(
                     status = status,
-                    activities = listOf(payloadWithImages),
+                    activities = listOf(payload),
                 )
-                Timber.tag(TAG).i("setActivity: re-sending with images for songId=%s", songIdAtLaunch)
+                Timber.tag(TAG).i(
+                    "setActivity: sending (type=%d, details=%s, songId=%s, isPlaying=%s, hasImg=%s)",
+                    activity.activityType, activity.details, songId, isPlaying, largeImg != null,
+                )
                 gateway.presenceUpdate(presenceJson)
             } catch (e: IllegalStateException) {
-                Timber.tag(TAG).w(e, "setActivity: image re-send gateway not open")
+                Timber.tag(TAG).w(e, "setActivity: gateway not open")
             } catch (e: Throwable) {
-                Timber.tag(TAG).e(e, "setActivity: image re-send failed")
+                Timber.tag(TAG).e(e, "setActivity: send failed")
+            }
+        }
+
+        imageResolutionJob?.cancel()
+
+        // Fast path: all images already cached or no token -> send single complete packet immediately
+        if (pendingUrls.isEmpty() || currentToken == null) {
+            sendPayload(cachedLarge, cachedSmall)
+            return
+        }
+
+        val activityIdAtLaunch = currentActivityId.get()
+        val isNewSongOrCleared = lastActivity == null || songId != prevSongId
+
+        imageResolutionJob = scope.launch {
+            val tokenHeader = authHeader(currentToken)
+            // On a fresh song, wait briefly (<=1.6s) for Discord external-assets batch resolution
+            // so the very first Gateway packet carries the album cover (avoiding Discord's image redraw delay).
+            val quickResolved = if (isNewSongOrCleared) {
+                kotlinx.coroutines.withTimeoutOrNull(1_600L) {
+                    DiscordExternalAssets.resolveBatch(pendingUrls, currentAppId(), tokenHeader)
+                }
+            } else null
+
+            if (activityIdAtLaunch != currentActivityId.get() || !_ready) return@launch
+
+            if (quickResolved != null) {
+                val largeImg = cachedLarge ?: quickResolved[largeImageUrl]
+                val smallImg = cachedSmall ?: quickResolved[smallImageUrl]
+                sendPayload(largeImg, smallImg)
+                return@launch
+            }
+
+            // Fallback if network took >1.6s: send status now, then patch images when resolveBatch finishes.
+            sendPayload(cachedLarge, cachedSmall)
+            val resolved = DiscordExternalAssets.resolveBatch(pendingUrls, currentAppId(), tokenHeader)
+            if (resolved.isEmpty()) return@launch
+            if (activityIdAtLaunch != currentActivityId.get() || !_ready) return@launch
+            val largeImg = cachedLarge ?: resolved[largeImageUrl]
+            val smallImg = cachedSmall ?: resolved[smallImageUrl]
+            if (largeImg != cachedLarge || smallImg != cachedSmall) {
+                sendPayload(largeImg, smallImg)
             }
         }
     }
@@ -515,6 +516,8 @@ object DiscordRpcManager {
         lastActivity = null
         currentSongId = null
         currentIsPlaying = false
+        lastLargeImageUrl = null
+        lastSmallImageUrl = null
         currentActivityHadImages = false
         currentActivityId.incrementAndGet()
         imageResolutionJob?.cancel()
@@ -681,6 +684,8 @@ object DiscordRpcManager {
         lastActivity = null
         currentSongId = null
         currentIsPlaying = false
+        lastLargeImageUrl = null
+        lastSmallImageUrl = null
         currentActivityHadImages = false
     }
 

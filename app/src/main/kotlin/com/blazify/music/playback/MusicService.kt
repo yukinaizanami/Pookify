@@ -152,10 +152,12 @@ import com.blazify.music.constants.DiscordButton2EnabledKey
 import com.blazify.music.constants.DiscordButton2LabelKey
 import com.blazify.music.constants.DiscordButton2UrlKey
 import com.blazify.music.constants.DiscordDetailsTemplateKey
+import com.blazify.music.constants.DiscordListenPlatformKey
 import com.blazify.music.constants.DiscordStateTemplateKey
 import com.blazify.music.constants.DiscordUserStatusKey
 import com.blazify.music.constants.DiscordUseSpotifyMetaKey
 import com.blazify.music.constants.DiscordShowSpotifyIdKey
+import com.blazify.music.constants.DiscordShowWhenPausedKey
 import com.blazify.music.constants.EnableDiscordRPCKey
 import com.blazify.music.utils.SpotifyTrackCache
 import com.blazify.music.discord.DiscordActivity
@@ -5143,6 +5145,13 @@ class MusicService :
         }
 
         val isPlaying = player.isPlaying
+        val showWhenPaused = dataStore.get(DiscordShowWhenPausedKey, false)
+        if (!isPlaying && !showWhenPaused) {
+            Timber.tag("DiscordSvc").d("syncDiscordState: paused and showWhenPaused=false, clearing presence")
+            DiscordRpcManager.clear()
+            return
+        }
+
         if (DiscordRpcManager.isShowingSong(songId, isPlaying)) {
             Timber.tag("DiscordSvc").d("syncDiscordState: dedup, already showing songId=%s isPlaying=%s", songId, isPlaying)
             return
@@ -5152,6 +5161,10 @@ class MusicService :
             val (freshSongId, freshIsPlaying) = withContext(Dispatchers.Main.immediate) {
                 player.currentMetadata?.id to player.isPlaying
             } ?: return@launch
+            if (!freshIsPlaying && !dataStore.get(DiscordShowWhenPausedKey, false)) {
+                DiscordRpcManager.clear()
+                return@launch
+            }
             val song = database.song(freshSongId).first() ?: return@launch
             updateDiscordRPC(song, freshIsPlaying)
         }
@@ -5164,6 +5177,11 @@ class MusicService :
         }
         if (!discordRpcEnabled) {
             Timber.tag("DiscordSvc").w("updateDiscordRPC: skipping — RPC disabled")
+            return
+        }
+        val showWhenPaused = dataStore.get(DiscordShowWhenPausedKey, false)
+        if (!isPlaying && !showWhenPaused) {
+            DiscordRpcManager.clear()
             return
         }
 
@@ -5203,7 +5221,7 @@ class MusicService :
         val btn2Url = dataStore.get(DiscordButton2UrlKey, DiscordDefaults.BUTTON2_URL)
         val useSpotifyMeta = dataStore.get(DiscordUseSpotifyMetaKey, false)
         val showSpotifyId = dataStore.get(DiscordShowSpotifyIdKey, false)
-        val listenPlatform = dataStore.get(com.blazify.music.constants.DiscordListenPlatformKey, "ytmusic")
+        val listenPlatform = dataStore.get(DiscordListenPlatformKey, "ytmusic")
         SpotifyTrackCache.init(this@MusicService)
         val spotifyMeta = SpotifyTrackCache.get(song.song.id)
         val spotifyId = spotifyMeta?.spotifyId.orEmpty()
@@ -5211,6 +5229,12 @@ class MusicService :
         var appleMusicUrl = spotifyMeta?.appleMusicUrl.orEmpty()
         if (listenPlatform == "applemusic" && appleMusicUrl.isBlank()) {
             appleMusicUrl = SpotifyTrackCache.resolveAppleMusicUrl(song.song.id, artistName, song.song.title).orEmpty()
+        }
+
+        val currentPlayingNow = withContext(Dispatchers.Main.immediate) { player.isPlaying }
+        if (!currentPlayingNow && !showWhenPaused) {
+            DiscordRpcManager.clear()
+            return
         }
 
         Timber.tag("DiscordSvc").d(
@@ -5243,10 +5267,11 @@ class MusicService :
             showSpotifyId = showSpotifyId,
             listenPlatform = listenPlatform,
             appleMusicUrl = appleMusicUrl,
+            isPlaying = currentPlayingNow,
         )
 
         Timber.tag("DiscordSvc").i("updateDiscordRPC: type=%d name=%s state=%s details=%s start=%d end=%d isPlaying=%s",
-            activity.activityType, activity.name, activity.state, activity.details, startTime, endTime ?: 0L, isPlaying)
+            activity.activityType, activity.name, activity.state, activity.details, startTime, endTime ?: 0L, currentPlayingNow)
 
         val statusStr = dataStore.get(DiscordUserStatusKey, DiscordDefaults.USER_STATUS)
         val presenceStatus = when (statusStr) {
@@ -5258,19 +5283,46 @@ class MusicService :
         DiscordRpcManager.setActivity(
             activity,
             songId = song.song.id,
-            isPlaying = isPlaying,
+            isPlaying = currentPlayingNow,
             status = presenceStatus,
         )
 
+        val nextArtUrl = withContext(Dispatchers.Main.immediate) {
+            if (player.hasNextMediaItem()) {
+                player.getMediaItemAt(player.nextMediaItemIndex).mediaMetadata.artworkUri?.toString()
+            } else null
+        }
+        if (!nextArtUrl.isNullOrBlank()) {
+            DiscordRpcManager.prefetchImages(listOf(nextArtUrl))
+        }
+
+        if ((listenPlatform == "spotify" || listenPlatform == "both") && spotifyId.isBlank()) {
+            scope.launch(Dispatchers.IO) {
+                val resolvedId = SpotifyTrackCache.resolveSpotifyTrackId(song.song.id, artistName, song.song.title)
+                if (!resolvedId.isNullOrBlank() && DiscordRpcManager.isReady() && discordRpcEnabled) {
+                    val sameSongPlaying = withContext(Dispatchers.Main.immediate) {
+                        player.currentMetadata?.id == song.song.id && (player.isPlaying || dataStore.get(DiscordShowWhenPausedKey, false))
+                    }
+                    if (sameSongPlaying) {
+                        DiscordRpcManager.notifySettingsChanged()
+                    }
+                }
+            }
+        }
+
         val fetched = fetchArtistThumbnail(song)
-        if (fetched != null && DiscordRpcManager.isReady() && discordRpcEnabled) {
+        val fetchedArtistThumb = fetched?.artists?.firstOrNull()?.thumbnailUrl
+        if (fetched != null && !fetchedArtistThumb.isNullOrBlank() && DiscordRpcManager.isReady() && discordRpcEnabled) {
             Timber.tag("DiscordSvc").i("updateDiscordRPC: updating with fetched thumbnail")
             val fetchedArtistName = fetched.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
             val fetchedAlbumName = fetched.album?.title
-            val fetchedArtistThumbnail = fetched.artists.firstOrNull()?.thumbnailUrl
 
             val (freshPosition, freshSpeed, freshIsPlaying) = withContext(Dispatchers.Main.immediate) {
                 Triple(player.currentPosition, player.playbackParameters.speed, player.isPlaying)
+            }
+            if (!freshIsPlaying && !dataStore.get(DiscordShowWhenPausedKey, false)) {
+                DiscordRpcManager.clear()
+                return
             }
             val freshAdjustedTime = (freshPosition / freshSpeed).toLong()
             val freshNow = System.currentTimeMillis()
@@ -5284,7 +5336,7 @@ class MusicService :
                 song = fetched,
                 artistName = fetchedArtistName,
                 albumName = fetchedAlbumName,
-                artistThumbnail = fetchedArtistThumbnail,
+                artistThumbnail = fetchedArtistThumb,
                 songTitle = songTitle,
                 startTimestamp = freshStartTime,
                 endTimestamp = freshEndTime,
@@ -5305,6 +5357,7 @@ class MusicService :
                 showSpotifyId = showSpotifyId,
                 listenPlatform = listenPlatform,
                 appleMusicUrl = appleMusicUrl,
+                isPlaying = freshIsPlaying,
             )
 
             DiscordRpcManager.setActivity(

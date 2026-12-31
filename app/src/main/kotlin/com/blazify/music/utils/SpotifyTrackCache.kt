@@ -3,12 +3,16 @@ package com.blazify.music.utils
 import android.content.Context
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
@@ -35,10 +39,22 @@ object SpotifyTrackCache {
     private val TRACK_LINK =
         Regex("""(?:open\.spotify\.com/(?:intl-[a-z-]+/)?track/|spotify:track:)([A-Za-z0-9]{22})""")
     private val BARE_ID = Regex("""^[A-Za-z0-9]{22}$""")
+    private val JUNK_SUFFIX =
+        Regex("""\s*(?:\[(?:[^\[\]]*(?:lyrics?|official|video|audio|hd|4k|hq|mv|x)[^\[\]]*)]|\((?:[^()]*(?:lyrics?|official|video|audio|visualizer|hd|4k|hq|mv)[^()]*)\))""", RegexOption.IGNORE_CASE)
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val client by lazy { HttpClient(CIO) }
+    private val client by lazy {
+        HttpClient(CIO) {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 6_000L
+                connectTimeoutMillis = 4_000L
+                socketTimeoutMillis = 6_000L
+            }
+            expectSuccess = false
+        }
+    }
     private val memory = ConcurrentHashMap<String, Entry>()
+    private val spotifyLookupAttempted = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile
     private var initialized = false
@@ -117,6 +133,67 @@ object SpotifyTrackCache {
             )
             persist()
             url
+        }.getOrNull()
+    }
+
+    fun cleanTrackQuery(artist: String, title: String): String {
+        val cleanArtist = artist.replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "").trim()
+        val cleanTitle = title.replace(JUNK_SUFFIX, "").trim()
+        return "$cleanArtist $cleanTitle".trim().ifEmpty { title.ifBlank { cleanArtist } }
+    }
+
+    /**
+     * Spotify's web search path (`/search/<query>`) treats `+` as a literal character
+     * instead of a space, so we must encode spaces as `%20`.
+     */
+    fun encodeSpotifySearchUrl(artist: String, title: String): String {
+        val q = cleanTrackQuery(artist, title)
+        val encodedPath = URLEncoder.encode(q, "UTF-8").replace("+", "%20")
+        return "https://open.spotify.com/search/$encodedPath"
+    }
+
+    /**
+     * Best-effort public MusicBrainz recording lookup for an official Spotify track URL/ID
+     * so `Listen on Spotify` can deep-link directly to `https://open.spotify.com/track/<id>`.
+     */
+    suspend fun resolveSpotifyTrackId(
+        songId: String,
+        artist: String,
+        title: String,
+    ): String? {
+        if (songId.isBlank() || title.isBlank()) return null
+        memory[songId]?.spotifyId?.takeIf { it.isNotBlank() }?.let { return it }
+        if (!spotifyLookupAttempted.add(songId)) return null
+
+        val cleanTitle = title.replace(JUNK_SUFFIX, "").trim().ifBlank { title }
+        val cleanArtist = artist.replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "").trim()
+        val luceneQuery = buildString {
+            append("recording:\"")
+            append(cleanTitle.replace("\"", ""))
+            append('"')
+            if (cleanArtist.isNotBlank() && cleanArtist != "Unknown Artist") {
+                append(" AND artist:\"")
+                append(cleanArtist.replace("\"", ""))
+                append('"')
+            }
+        }
+        return runCatching {
+            val encoded = URLEncoder.encode(luceneQuery, "UTF-8")
+            val body =
+                client
+                    .get("https://musicbrainz.org/ws/2/recording?query=$encoded&inc=url-rels&fmt=json&limit=3") {
+                        header("User-Agent", "Pookify/0.0.8 (https://github.com/yukinaizanami/Pookify)")
+                        header("Accept", "application/json")
+                    }.bodyAsText()
+            val match = TRACK_LINK.find(body)?.groupValues?.getOrNull(1)
+                ?: return@runCatching null
+            put(
+                songId = songId,
+                spotifyId = match,
+                spotifyName = cleanTitle,
+                artists = cleanArtist,
+            )
+            match
         }.getOrNull()
     }
 

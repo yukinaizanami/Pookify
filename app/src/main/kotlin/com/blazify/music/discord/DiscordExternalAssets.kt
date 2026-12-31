@@ -30,27 +30,49 @@ object DiscordExternalAssets {
         }
     }
 
+    fun getCached(imageUrl: String?): String? {
+        if (imageUrl.isNullOrBlank()) return null
+        if (imageUrl.startsWith("mp:")) return imageUrl
+        return cache[imageUrl]
+    }
+
     suspend fun resolve(
         imageUrl: String,
         appId: String,
         token: String,
     ): String? {
-        if (imageUrl.isBlank()) return null
-        if (imageUrl.startsWith("mp:")) return imageUrl
+        return resolveBatch(listOf(imageUrl), appId, token)[imageUrl]
+    }
 
-        cache[imageUrl]?.let {
-            Timber.tag(TAG).d("resolve: cache hit for %s -> %s", imageUrl.take(60), it)
-            return it
+    suspend fun resolveBatch(
+        imageUrls: List<String>,
+        appId: String,
+        token: String,
+    ): Map<String, String> {
+        val valid = imageUrls.filter { it.isNotBlank() }.distinct()
+        if (valid.isEmpty()) return emptyMap()
+
+        val result = LinkedHashMap<String, String>(valid.size)
+        val missing = mutableListOf<String>()
+        for (url in valid) {
+            val cached = getCached(url)
+            if (cached != null) {
+                result[url] = cached
+            } else {
+                missing += url
+            }
         }
-        Timber.tag(TAG).d("resolve: cache miss for %s, calling API", imageUrl.take(60))
+        if (missing.isEmpty()) return result
 
-        return try {
+        Timber.tag(TAG).d("resolveBatch: resolving %d uncached image(s)", missing.size)
+
+        try {
             val response = client.post(EXTERNAL_ASSETS_API.format(appId)) {
                 header("Authorization", token)
                 header("User-Agent", DiscordSuperProperties.USER_AGENT)
                 header("X-Super-Properties", DiscordSuperProperties.base64)
                 header("Content-Type", "application/json")
-                setBody(json.encodeToString(ExternalAssetRequest(listOf(imageUrl))))
+                setBody(json.encodeToString(ExternalAssetRequest(missing)))
             }
 
             val body = response.bodyAsText()
@@ -58,24 +80,21 @@ object DiscordExternalAssets {
 
             if (statusCode in 200..299 && body.isNotBlank()) {
                 val parsed = json.decodeFromString<List<ExternalAssetResponse>>(body)
-                val assetPath = parsed.firstOrNull()?.externalAssetPath
-                if (assetPath != null) {
-                    val result = "mp:$assetPath"
-                    cache[imageUrl] = result
-                    trimCache()
-                    Timber.tag(TAG).i("external-assets: resolved %s -> %s", imageUrl.take(60), result)
-                    return result
-                } else {
-                    Timber.tag(TAG).w("external-assets: no path in response for %s: %s", imageUrl.take(60), body.take(200))
+                parsed.forEachIndexed { idx, item ->
+                    val assetPath = item.externalAssetPath ?: return@forEachIndexed
+                    val origUrl = item.url ?: missing.getOrNull(idx) ?: return@forEachIndexed
+                    val mp = "mp:$assetPath"
+                    cache[origUrl] = mp
+                    result[origUrl] = mp
                 }
+                trimCache()
             } else {
-                Timber.tag(TAG).w("external-assets: HTTP %d for %s: %s", statusCode, imageUrl.take(60), body.take(200))
+                Timber.tag(TAG).w("external-assets: HTTP %d: %s", statusCode, body.take(200))
             }
-            null
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "external-assets: failed for %s", imageUrl.take(60))
-            null
+            Timber.tag(TAG).e(e, "external-assets: batch failed")
         }
+        return result
     }
 
     private fun trimCache() {

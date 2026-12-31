@@ -1,6 +1,7 @@
 package com.blazify.music.discord
 
 import com.blazify.music.db.entities.Song
+import com.blazify.music.utils.SpotifyTrackCache
 import timber.log.Timber
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -33,18 +34,17 @@ object DiscordActivityBuilder {
         showSpotifyId: Boolean = false,
         listenPlatform: String = "ytmusic",
         appleMusicUrl: String = "",
+        isPlaying: Boolean = true,
     ): DiscordActivity {
-        val state: String
+        val rawState: String
         val details: String?
         val renderedBtn1Label: String?
         val renderedBtn1Url: String?
         val renderedBtn2Label: String?
         val renderedBtn2Url: String?
         val displayTitle = if (useSpotifyMeta && spotifyName.isNotBlank()) spotifyName else songTitle
-        val encodedQuery = URLEncoder.encode(
-            "$artistName $displayTitle".trim().ifEmpty { displayTitle },
-            StandardCharsets.UTF_8.name(),
-        )
+        val cleanQuery = SpotifyTrackCache.cleanTrackQuery(artistName, displayTitle)
+        val encodedQuery = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8.name())
         val hasValidYtId = !song.song.isLocal && song.song.id.length == 11 &&
             !song.song.id.startsWith("LOCAL_")
         val ytUrl = if (hasValidYtId) {
@@ -55,7 +55,7 @@ object DiscordActivityBuilder {
         val spotifyUrl = if (spotifyId.isNotBlank()) {
             "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
         } else {
-            "https://open.spotify.com/search/$encodedQuery"
+            SpotifyTrackCache.encodeSpotifySearchUrl(artistName, displayTitle)
         }
         val encodedArtist = URLEncoder.encode(
             artistName.trim().ifEmpty { displayTitle },
@@ -66,13 +66,14 @@ object DiscordActivityBuilder {
         val artistTargetUrl = when {
             listenPlatform == "applemusic" -> "https://music.apple.com/search?term=$encodedArtist"
             listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) ->
-                "https://open.spotify.com/search/$encodedArtist"
+                SpotifyTrackCache.encodeSpotifySearchUrl(artistName, "")
             else -> "https://music.youtube.com/search?q=$encodedArtist"
         }
 
+        val isBothPlatforms = listenPlatform == "both"
         val effectivePlatform = when {
             listenPlatform == "applemusic" -> "applemusic"
-            listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+            listenPlatform == "spotify" || (!isBothPlatforms && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
             else -> "ytmusic"
         }
         val fallbackBtn1Label = when (effectivePlatform) {
@@ -85,9 +86,11 @@ object DiscordActivityBuilder {
             "applemusic" -> appleMusicResolvedUrl
             else -> ytUrl
         }
+        val fallbackBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
+        val fallbackBtn2Url = if (isBothPlatforms) spotifyUrl else DiscordDefaults.BUTTON2_URL
 
         if (advancedMode) {
-            state = DiscordTemplateRenderer.render(
+            rawState = DiscordTemplateRenderer.render(
                 stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE },
                 displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
             )
@@ -126,19 +129,30 @@ object DiscordActivityBuilder {
                 }
             } else null
             renderedBtn2Label = if (btn2Enabled) {
-                DiscordTemplateRenderer.render(
-                    btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL },
-                    displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
-                )
+                val useSpotifyBtn2Label = isBothPlatforms && (btn2Label.isBlank() || btn2Label == DiscordDefaults.BUTTON2_LABEL)
+                if (useSpotifyBtn2Label) {
+                    "Listen on Spotify"
+                } else {
+                    DiscordTemplateRenderer.render(
+                        btn2Label.ifEmpty { fallbackBtn2Label },
+                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                    )
+                }
             } else null
             renderedBtn2Url = if (btn2Enabled) {
-                DiscordTemplateRenderer.render(
-                    btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL },
-                    displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
-                ).ifBlank { DiscordDefaults.BUTTON2_URL }
+                val useSpotifyBtn2Url = isBothPlatforms && (btn2Url.isBlank() || btn2Url == DiscordDefaults.BUTTON2_URL)
+                if (useSpotifyBtn2Url) {
+                    spotifyUrl
+                } else {
+                    val raw = DiscordTemplateRenderer.render(
+                        btn2Url.ifEmpty { fallbackBtn2Url },
+                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                    ).ifBlank { fallbackBtn2Url }
+                    sanitizeButtonUrl(raw, fallbackBtn2Url, spotifyUrl)
+                }
             } else null
         } else {
-            state = artistName
+            rawState = artistName
             details = if (showSpotifyId && spotifyId.isNotBlank()) {
                 "$displayTitle • $spotifyId"
             } else {
@@ -146,8 +160,13 @@ object DiscordActivityBuilder {
             }
             renderedBtn1Label = fallbackBtn1Label
             renderedBtn1Url = fallbackBtn1Url
-            renderedBtn2Label = DiscordDefaults.BUTTON2_LABEL
-            renderedBtn2Url = DiscordDefaults.BUTTON2_URL
+            renderedBtn2Label = fallbackBtn2Label
+            renderedBtn2Url = fallbackBtn2Url
+        }
+        val state = if (!isPlaying) {
+            if (rawState.isBlank()) "Paused" else "Paused • $rawState"
+        } else {
+            rawState
         }
 
         val renderedName = if (advancedMode && !activityName.isNullOrEmpty()) {

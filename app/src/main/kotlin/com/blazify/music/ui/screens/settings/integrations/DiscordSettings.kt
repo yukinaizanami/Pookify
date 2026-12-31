@@ -96,6 +96,7 @@ import com.blazify.music.constants.DiscordStateTemplateKey
 import com.blazify.music.constants.DiscordUserStatusKey
 import com.blazify.music.constants.DiscordUseSpotifyMetaKey
 import com.blazify.music.constants.DiscordShowSpotifyIdKey
+import com.blazify.music.constants.DiscordShowWhenPausedKey
 import com.blazify.music.constants.DiscordUsernameKey
 import com.blazify.music.constants.EnableDiscordRPCKey
 import com.blazify.music.utils.SpotifyTrackCache
@@ -157,6 +158,7 @@ fun DiscordSettings(
     val (userStatus, onUserStatusChange) = rememberPreference(DiscordUserStatusKey, DiscordDefaults.USER_STATUS)
     val (useSpotifyMeta, onUseSpotifyMetaChange) = rememberPreference(DiscordUseSpotifyMetaKey, false)
     val (showSpotifyId, onShowSpotifyIdChange) = rememberPreference(DiscordShowSpotifyIdKey, false)
+    val (showWhenPaused, onShowWhenPausedChange) = rememberPreference(DiscordShowWhenPausedKey, false)
     val (listenPlatform, onListenPlatformChange) = rememberPreference(DiscordListenPlatformKey, "ytmusic")
     var showSpotifyLinkDialog by remember { mutableStateOf(false) }
     var showListenPlatformDialog by remember { mutableStateOf(false) }
@@ -629,6 +631,39 @@ fun DiscordSettings(
                         },
                     ),
                     Material3SettingsItem(
+                        title = { Text("Show status when paused") },
+                        description = { Text("Keep showing Paused status on Discord when music is paused (off clears status)") },
+                        trailingContent = {
+                            Switch(
+                                checked = showWhenPaused,
+                                onCheckedChange = {
+                                    onShowWhenPausedChange(it)
+                                    if (!it) DiscordRpcManager.clear()
+                                    onPrefChanged()
+                                },
+                                enabled = isLoggedIn,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (showWhenPaused) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                                    )
+                                },
+                            )
+                        },
+                        enabled = isLoggedIn,
+                        onClick = {
+                            if (isLoggedIn) {
+                                val next = !showWhenPaused
+                                onShowWhenPausedChange(next)
+                                if (!next) DiscordRpcManager.clear()
+                                onPrefChanged()
+                            }
+                        },
+                    ),
+                    Material3SettingsItem(
                         title = { Text("Use Spotify Song Name & ID") },
                         description = { Text("Display cached/linked Spotify track name and link button in Discord RPC") },
                         trailingContent = {
@@ -694,6 +729,7 @@ fun DiscordSettings(
                             Text(
                                 when (listenPlatform) {
                                     "spotify" -> "Listen on Spotify"
+                                    "both" -> "Both (YouTube Music + Spotify)"
                                     "applemusic" -> "Listen on Apple Music"
                                     else -> "Listen on YouTube Music"
                                 },
@@ -1053,10 +1089,11 @@ fun DiscordSettings(
             },
             title = "Listen Button Platform",
             current = listenPlatform,
-            values = listOf("ytmusic", "spotify", "applemusic"),
+            values = listOf("ytmusic", "spotify", "both", "applemusic"),
             valueText = {
                 when (it) {
                     "spotify" -> "Listen on Spotify"
+                    "both" -> "Both (YouTube Music + Spotify)"
                     "applemusic" -> "Listen on Apple Music"
                     else -> "Listen on YouTube Music"
                 }
@@ -1331,10 +1368,13 @@ fun RichPresence(
     val previewArtistName = song?.artists?.joinToString { it.name } ?: "Artist"
     val previewAlbumName = song?.album?.title
     val previewSongId = song?.song?.id ?: ""
-    val encodedQuery = java.net.URLEncoder.encode("$previewArtistName $previewSongTitle".trim(), "UTF-8")
+    val cleanQuery = SpotifyTrackCache.cleanTrackQuery(previewArtistName, previewSongTitle)
+    val encodedQuery = java.net.URLEncoder.encode(cleanQuery, "UTF-8")
+    val spotifyFallback = if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else SpotifyTrackCache.encodeSpotifySearchUrl(previewArtistName, previewSongTitle)
+    val isBothPlatforms = listenPlatform == "both"
     val previewPlatform = when {
         listenPlatform == "applemusic" -> "applemusic"
-        listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+        listenPlatform == "spotify" || (!isBothPlatforms && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
         else -> "ytmusic"
     }
     val previewDefaultLabel = when (previewPlatform) {
@@ -1343,10 +1383,12 @@ fun RichPresence(
         else -> DiscordDefaults.BUTTON1_LABEL
     }
     val previewDefaultUrl = when (previewPlatform) {
-        "spotify" -> if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else "https://open.spotify.com/search/$encodedQuery"
+        "spotify" -> spotifyFallback
         "applemusic" -> appleMusicUrl.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/search?term=$encodedQuery"
         else -> if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
     }
+    val previewDefaultBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
+    val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else DiscordDefaults.BUTTON2_URL
 
     val renderedState = if (advancedMode) {
         DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
@@ -1375,9 +1417,13 @@ fun RichPresence(
         previewDefaultLabel
     }
     val renderedBtn2Label = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+        if (isBothPlatforms && (btn2Label.isBlank() || btn2Label == DiscordDefaults.BUTTON2_LABEL)) {
+            "Listen on Spotify"
+        } else {
+            DiscordTemplateRenderer.render(btn2Label.ifEmpty { previewDefaultBtn2Label }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+        }
     } else {
-        DiscordDefaults.BUTTON2_LABEL
+        previewDefaultBtn2Label
     }
     val renderedBtn1Url = if (advancedMode) {
         val usePlatformDefaultUrl = btn1Url.isBlank() ||
@@ -1386,17 +1432,21 @@ fun RichPresence(
             previewDefaultUrl
         } else {
             val rendered = DiscordTemplateRenderer.render(btn1Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
-            val spotifyFallback = if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else "https://open.spotify.com/search/$encodedQuery"
             com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultUrl, spotifyFallback)
         }
     } else {
         previewDefaultUrl
     }
     val renderedBtn2Url = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
-            .ifBlank { DiscordDefaults.BUTTON2_URL }
+        if (isBothPlatforms && (btn2Url.isBlank() || btn2Url == DiscordDefaults.BUTTON2_URL)) {
+            spotifyFallback
+        } else {
+            val rendered = DiscordTemplateRenderer.render(btn2Url.ifEmpty { previewDefaultBtn2Url }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+                .ifBlank { previewDefaultBtn2Url }
+            com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultBtn2Url, spotifyFallback)
+        }
     } else {
-        DiscordDefaults.BUTTON2_URL
+        previewDefaultBtn2Url
     }
 
     val activityPrefix = when (activityType) {
@@ -1525,7 +1575,10 @@ fun RichPresence(
 
             if (btn2Enabled) {
                 OutlinedButton(
-                    onClick = { openInTargetApp(context, renderedBtn2Url, null) },
+                    onClick = {
+                        val btn2Platform = if (isBothPlatforms) "spotify" else null
+                        openInTargetApp(context, renderedBtn2Url, btn2Platform)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(renderedBtn2Label)
@@ -1586,6 +1639,26 @@ private fun openInTargetApp(
         "applemusic" -> "com.apple.android.music"
         "ytmusic" -> "com.google.android.apps.youtube.music"
         else -> null
+    }
+    if (pkg == "com.spotify.music") {
+        val spotifySchemeUri = when {
+            url.startsWith("https://open.spotify.com/track/") -> {
+                val trackId = url.removePrefix("https://open.spotify.com/track/").substringBefore('?')
+                if (trackId.length == 22) "spotify:track:$trackId".toUri() else null
+            }
+            url.startsWith("https://open.spotify.com/search/") -> {
+                val decoded = android.net.Uri.decode(url.removePrefix("https://open.spotify.com/search/").substringBefore('?'))
+                if (decoded.isNotBlank()) "spotify:search:$decoded".toUri() else null
+            }
+            else -> null
+        }
+        if (spotifySchemeUri != null) {
+            val nativeIntent = Intent(Intent.ACTION_VIEW, spotifySchemeUri).apply {
+                setPackage("com.spotify.music")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(nativeIntent) }.isSuccess) return
+        }
     }
     if (pkg != null) {
         val targeted = Intent(Intent.ACTION_VIEW, uri).apply {
