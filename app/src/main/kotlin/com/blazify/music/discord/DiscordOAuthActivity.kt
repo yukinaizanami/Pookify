@@ -41,8 +41,18 @@ class DiscordOAuthActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Timber.tag(TAG).i("OAuthActivity: onCreate with intent=%s", intent?.action)
+        handleIntent(intent)
+    }
 
-        val uri = intent?.data ?: run {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Timber.tag(TAG).i("OAuthActivity: onNewIntent with intent=%s", intent.action)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(incoming: Intent?) {
+        val uri = incoming?.data ?: run {
             Timber.tag(TAG).w("OAuthActivity: no URI in intent")
             finish()
             return

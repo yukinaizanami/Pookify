@@ -107,6 +107,28 @@ class DiscordAuthTest {
     }
 
     @Test
+    fun refresh_throwsOAuthError_onInvalidClient() = runBlocking {
+        val body = """{"error": "invalid_client", "error_description": "Invalid client"}"""
+        val client = mockClient { _ ->
+            respond(
+                content = ByteReadChannel(body),
+                status = HttpStatusCode.Unauthorized,
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val auth = DiscordAuth(client)
+        try {
+            auth.refresh("any-token")
+            fail("Expected OAuthError")
+        } catch (e: DiscordAuthException.OAuthError) {
+            assertEquals("invalid_client", e.error)
+            assertEquals("Invalid client", e.description)
+        } catch (e: Exception) {
+            fail("Expected DiscordAuthException.OAuthError, got ${e::class.java.simpleName}")
+        }
+    }
+
+    @Test
     fun generatePkcePair_producesValidChallenge() {
         val pair = DiscordAuth.generatePkcePair()
         assertTrue("verifier should be non-empty", pair.verifier.isNotEmpty())

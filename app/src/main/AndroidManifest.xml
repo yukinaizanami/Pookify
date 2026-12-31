@@ -259,10 +259,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="blazifydiscord" />
-                <data android:scheme="pookifydiscord" />
-                <data android:host="oauth2" />
-                <data android:pathPrefix="/callback" />
+                <data
+                    android:scheme="pookifydiscord"
+                    android:host="oauth2"
+                    android:pathPrefix="/callback" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="blazifydiscord"
+                    android:host="oauth2"
+                    android:pathPrefix="/callback" />
             </intent-filter>
         </activity>
 

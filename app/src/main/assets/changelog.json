@@ -1,13 +1,19 @@
 [
   {
-    "tagName": "v3.6.8",
-    "versionName": "3.6.8",
-    "releaseDate": "2026-12-31T00:30:00Z",
-    "description": "## Highlights\n- **Official Pookify Discord Integration (`1587907210414129346`):** Discord OAuth authorization and Rich Presence now use the dedicated Pookify Discord application and `pookifydiscord://oauth2/callback` redirect URI.\n- Includes all v3.6.7 features (Chibi Yae hero, Auto/Manual `#HEX` theme mode, Listen Together fallback, Poweramp Audio Fidelity, SAF custom download folder export, and clean Pookify icons)."
+    "tagName": "v0.0.6",
+    "versionName": "0.0.6",
+    "releaseDate": "2026-12-31T04:10:00Z",
+    "description": "## Highlights\n- **Fixed Discord OAuth Login & Gateway Connection (`1587907210414129346`):** Official Pookify Discord Social SDK app (`flags: 1024`) with split `pookifydiscord://oauth2/callback` deep-link handling, `onNewIntent` callback support, `/oauth2/@me` user fallback, `4004` loop guard, and clearer error reporting.\n- **Spotify-Like Discord Rich Presence:** Clickable song, artist, and cover links (`details_url`, `state_url`, `large_url`, `status_display_type = 2`), Apple Music direct track link resolution, and app-targeted link opening.\n- **Ordered Release Versioning:** Unified release numbering from `v0.0.1` onward across Pookify Android and Desktop."
   },
   {
-    "tagName": "v3.6.7",
-    "versionName": "3.6.7",
+    "tagName": "v0.0.5",
+    "versionName": "0.0.5",
+    "releaseDate": "2026-12-31T00:30:00Z",
+    "description": "## Highlights\n- **Official Pookify Discord Integration (`1587907210414129346`):** Discord OAuth authorization and Rich Presence now use the dedicated Pookify Discord application and `pookifydiscord://oauth2/callback` redirect URI.\n- Includes all v0.0.4 features (Chibi Yae hero, Auto/Manual `#HEX` theme mode, Listen Together fallback, Poweramp Audio Fidelity, SAF custom download folder export, and clean Pookify icons)."
+  },
+  {
+    "tagName": "v0.0.4",
+    "versionName": "0.0.4",
     "releaseDate": "2026-12-30T23:15:00Z",
     "description": "## Highlights\n- **Pookify 3.6.7 (Stable):** Complete Pookify branding across Home, Wrapped, Changelog, notifications, and widgets.\n- **Custom Theme Mode:** Switch between **Auto (Song)** cover-extracted colours and **Manual (#HEX)** user colour codes.\n- **Time-Based Greeting & Chibi Yae Hero:** Full Morning/Afternoon/Evening/Night greetings with chibi pink Yae fox artwork in light and dark modes.\n- **Discord Rich Presence & Listen Together:** Working Listen Together room fallback server, Token Login, Listen on YouTube Music / Spotify / Apple Music buttons, and Custom Discord App ID support.\n- **Poweramp Audio & Custom Downloads:** Audio Fidelity engine controls plus SAF custom download folder picker and automatic export.\n- **Demo Video & Optimized Build:** Added app demo video in repository and lean R8 release APK."
   },

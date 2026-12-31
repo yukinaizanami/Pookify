@@ -45,6 +45,9 @@ object DiscordRpcManager {
     private var authorizeInProgress: Boolean = false
 
     @Volatile
+    private var refreshRetryCount: Int = 0
+
+    @Volatile
     private var lastActivitySentAtMs: Long = 0L
 
     @Volatile
@@ -201,6 +204,8 @@ object DiscordRpcManager {
 
         _connectionStatus.value = Status.Authorizing
         _lastError.value = null
+        refreshRetryCount = 0
+        refreshRetryCount = 0
 
         scope.launch {
             try {
@@ -241,6 +246,14 @@ object DiscordRpcManager {
                 _lastError.value = "discord_error_invalid_scope"
                 _connectionStatus.value = Status.Disconnected
                 completeWith(false)
+            } catch (e: DiscordAuthException.OAuthError) {
+                Timber.tag(TAG).w(e, "authorize: Discord OAuth error (%s)", e.error)
+                _lastError.value = buildString {
+                    append("Discord OAuth error (").append(e.error).append(")")
+                    if (e.description.isNotBlank()) append(": ").append(e.description)
+                }
+                _connectionStatus.value = Status.Disconnected
+                completeWith(false)
             } catch (e: DiscordAuthException.NetworkFailure) {
                 Timber.tag(TAG).e(e, "authorize: network failure")
                 _lastError.value = "discord_error_loopback_timeout"
@@ -275,6 +288,7 @@ object DiscordRpcManager {
         }
         _connectionStatus.value = Status.Authorizing
         _lastError.value = null
+        refreshRetryCount = 0
         scope.launch {
             try {
                 reconnectMutex.withLock {
@@ -315,16 +329,29 @@ object DiscordRpcManager {
                 it.code to (it.body?.string() ?: "")
             }
 
-            if (responseCode !in 200..299) {
-                Timber.tag(TAG).w("fetchCurrentUser: HTTP $responseCode body=$responseBody")
-                return null
+            val userJson = if (responseCode in 200..299) {
+                JSONObject(responseBody)
+            } else {
+                Timber.tag(TAG).w("fetchCurrentUser: /users/@me HTTP $responseCode, trying /oauth2/@me")
+                val oauthRequest = Request.Builder()
+                    .url("https://discord.com/api/v10/oauth2/@me")
+                    .header("Authorization", authHeader(token))
+                    .header("Accept", "application/json")
+                    .build()
+                val (oauthCode, oauthBody) = SecureHttp.client.newCall(oauthRequest).execute().use {
+                    it.code to (it.body?.string() ?: "")
+                }
+                if (oauthCode !in 200..299) {
+                    Timber.tag(TAG).w("fetchCurrentUser: /oauth2/@me HTTP $oauthCode body=$oauthBody")
+                    return null
+                }
+                JSONObject(oauthBody).optJSONObject("user") ?: return null
             }
 
-            val json = JSONObject(responseBody)
-            val id = json.getString("id")
-            val username = json.getString("username")
-            val name = json.optString("global_name", username)
-            val avatarHash = json.optString("avatar")
+            val id = userJson.getString("id")
+            val username = userJson.getString("username")
+            val name = userJson.optString("global_name").takeIf { it.isNotEmpty() && it != "null" } ?: username
+            val avatarHash = userJson.optString("avatar")
             val avatar = if (avatarHash.isNotEmpty() && avatarHash != "null") {
                 "https://cdn.discordapp.com/avatars/$id/$avatarHash.png"
             } else null
@@ -584,11 +611,20 @@ object DiscordRpcManager {
     }
 
     private suspend fun refreshAndReconnect() {
+        if (DiscordTokenStore.isUserToken() || refreshRetryCount >= 1) {
+            Timber.tag(TAG).w("refreshAndReconnect: Gateway rejected authentication (4004)")
+            logout(preserveError = true)
+            _lastError.value =
+                "Discord rejected Gateway login (4004). Enable Discord Social SDK (Getting Started) and Public Client for your App ID in the Discord Developer Portal, or use Token Login."
+            return
+        }
+        refreshRetryCount++
+
         val refreshToken = DiscordTokenStore.getRefreshToken()
         if (refreshToken.isNullOrEmpty()) {
             Timber.tag(TAG).w("refreshAndReconnect: no refresh token available, logging out")
+            logout(preserveError = true)
             _lastError.value = "discord_error_token_refresh_failed"
-            logout()
             return
         }
 
@@ -596,8 +632,8 @@ object DiscordRpcManager {
             auth.refresh(refreshToken, clientId = currentClientIdLong())
         } catch (e: DiscordAuthException.InvalidGrant) {
             Timber.tag(TAG).w(e, "refreshAndReconnect: refresh token rejected, logging out")
+            logout(preserveError = true)
             _lastError.value = "discord_error_token_refresh_failed"
-            logout()
             return
         } catch (e: Throwable) {
             Timber.tag(TAG).e(e, "refreshAndReconnect: token refresh failed")
@@ -648,7 +684,7 @@ object DiscordRpcManager {
         currentActivityHadImages = false
     }
 
-    fun logout() {
+    fun logout(preserveError: Boolean = false) {
         Timber.tag(TAG).i("logout: clearing tokens and disconnecting")
         disconnect()
         accessToken = null
@@ -656,7 +692,9 @@ object DiscordRpcManager {
         _currentUser.value = null
         DiscordTokenStore.clear()
         DiscordSuperProperties.reset()
-        _lastError.value = null
+        if (!preserveError) {
+            _lastError.value = null
+        }
         lastActivity = null
         currentActivityHadImages = false
     }
@@ -665,6 +703,7 @@ object DiscordRpcManager {
         when (event) {
             is GatewayEvent.Ready -> {
                 Timber.tag(TAG).i("gateway: READY (sessionId prefix=%s)", event.sessionId.take(8))
+                refreshRetryCount = 0
                 _ready = true
                 _authorized = true
                 _connectionStatus.value = Status.Connected
@@ -680,6 +719,7 @@ object DiscordRpcManager {
             }
             is GatewayEvent.Resumed -> {
                 Timber.tag(TAG).i("gateway: RESUMED")
+                refreshRetryCount = 0
                 _ready = true
                 _authorized = true
                 _connectionStatus.value = Status.Connected

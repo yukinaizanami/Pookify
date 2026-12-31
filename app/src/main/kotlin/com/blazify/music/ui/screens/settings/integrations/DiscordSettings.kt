@@ -207,9 +207,9 @@ fun DiscordSettings(
             "discord_error_no_browser" -> R.string.discord_error_no_browser
             "discord_error_token_refresh_failed" -> R.string.discord_error_token_refresh_failed
             "discord_error_invalid_scope" -> R.string.discord_error_invalid_scope
-            else -> R.string.discord_error_banner_title
+            else -> null
         }
-        stringResource(resId)
+        if (resId != null) stringResource(resId) else key
     }
 
     LaunchedEffect(Unit) {

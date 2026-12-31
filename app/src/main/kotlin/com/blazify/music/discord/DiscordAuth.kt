@@ -41,6 +41,8 @@ sealed class DiscordAuthException(message: String, cause: Throwable? = null) : E
     class UserCancelled(message: String = "User cancelled authorization") : DiscordAuthException(message)
     class NetworkFailure(cause: Throwable) : DiscordAuthException("Network failure: ${cause.message}", cause)
     class InvalidGrant(message: String = "Invalid or expired grant") : DiscordAuthException(message)
+    class OAuthError(val error: String, val description: String) :
+        DiscordAuthException(if (description.isNotBlank()) "$error: $description" else error)
     class StateMismatch : DiscordAuthException("OAuth state mismatch")
     class NoBrowser(message: String = "No browser available") : DiscordAuthException(message)
 }
@@ -188,8 +190,9 @@ class DiscordAuth(
             )
         }
 
-        val errorCode = runCatching { JSONObject(body).optString("error", "") }
-            .getOrDefault("")
+        val errorJson = runCatching { JSONObject(body) }.getOrNull()
+        val errorCode = errorJson?.optString("error", "").orEmpty()
+        val errorDescription = errorJson?.optString("error_description", "").orEmpty()
         if (status == HttpStatusCode.BadRequest && errorCode == "invalid_grant") {
             Timber.tag(TAG).w("token exchange: invalid_grant on %s", grantType)
             throw DiscordAuthException.InvalidGrant()
@@ -201,6 +204,9 @@ class DiscordAuth(
             errorCode,
             body.take(200),
         )
+        if (status.value in 400..499 && errorCode.isNotEmpty()) {
+            throw DiscordAuthException.OAuthError(errorCode, errorDescription)
+        }
         throw DiscordAuthException.NetworkFailure(IOException("HTTP ${status.value}: $body"))
     }
 
