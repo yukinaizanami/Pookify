@@ -81,7 +81,7 @@ object AudioResampler {
         }
         val dcOffset = sum.toDouble() / inputSamples
         // Gently normalize very quiet captures toward healthy FFT headroom without clipping peaks.
-        val gain = if (peak in 80..6000) (14_000.0 / peak).coerceAtMost(8.0) else 1.0
+        val gain = if (peak in 20..6000) (14_000.0 / peak).coerceAtMost(12.0) else 1.0
 
         val invRatio = inputSampleRateHz.toDouble() / outputSampleRateHz.toDouble()
         val outputSamples = if (inputSampleRateHz == outputSampleRateHz) {

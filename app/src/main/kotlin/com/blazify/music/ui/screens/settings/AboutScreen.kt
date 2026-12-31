@@ -274,20 +274,20 @@ fun AboutScreen(
                 Spacer(Modifier.height(10.dp))
 
                 FilledTonalButton(
-                    onClick = { uriHandler.openUri(WEBSITE_URL) },
+                    onClick = { uriHandler.openUri(DISCORD_URL) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
                     shape = CircleShape,
                 ) {
                     Icon(
-                        painterResource(R.drawable.language),
+                        painterResource(R.drawable.discord),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        "Visit kinioto-anime.com/en/",
+                        "Support",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                     )

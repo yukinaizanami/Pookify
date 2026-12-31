@@ -16,7 +16,6 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.Build
 import androidx.core.content.ContextCompat
 import com.blazify.music.utils.SpotifyTrackCache
 import com.blazify.shazamkit.Shazam
@@ -49,7 +48,7 @@ object MusicRecognitionService {
     private const val MAX_RECORDING_MS = 12_000L
     private const val STAGE_1_MS = 4_200L
     private const val STAGE_2_MS = 8_000L
-    private const val SILENCE_PEAK_THRESHOLD = 45
+    private const val SILENCE_PEAK_THRESHOLD = 20
     private const val TAG = "MusicRecognitionService"
 
     private val _recognitionStatus = MutableStateFlow<RecognitionStatus>(RecognitionStatus.Ready)
@@ -76,8 +75,14 @@ object MusicRecognitionService {
 
         try {
             val minBuf = AudioRecord.getMinBufferSize(RECORDING_SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
-            val bufferSize = (minBuf * 2).coerceAtLeast(8192)
+            val bufferSize = (if (minBuf > 0) minBuf * 2 else 8192).coerceAtLeast(8192)
             val audioRecord = createBestAudioRecord(bufferSize)
+            if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+                runCatching { audioRecord.release() }
+                Timber.tag(TAG).e("AudioRecord failed to initialize (state=%d)", audioRecord.state)
+                _recognitionStatus.value = RecognitionStatus.Error("Microphone failed to initialize")
+                return@withContext _recognitionStatus.value
+            }
 
             val captured = ByteArrayOutputStream(RECORDING_SAMPLE_RATE * 2 * 12)
             val chunk = ByteArray(bufferSize)
@@ -99,6 +104,9 @@ object MusicRecognitionService {
                         val read = audioRecord.read(chunk, 0, chunk.size)
                         if (read > 0) {
                             captured.write(chunk, 0, read)
+                        } else if (read < 0) {
+                            Timber.tag(TAG).w("AudioRecord.read returned error %d", read)
+                            if (captured.size() == 0) break
                         }
 
                         // Poll active early probe without blocking recording
@@ -203,23 +211,21 @@ object MusicRecognitionService {
 
     @SuppressLint("MissingPermission")
     private fun createBestAudioRecord(bufferSize: Int): AudioRecord {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val unprocessed = runCatching {
-                AudioRecord(
-                    MediaRecorder.AudioSource.UNPROCESSED,
-                    RECORDING_SAMPLE_RATE,
-                    CHANNEL_CONFIG,
-                    AUDIO_FORMAT,
-                    bufferSize,
-                )
-            }.getOrNull()
-            if (unprocessed != null && unprocessed.state == AudioRecord.STATE_INITIALIZED) {
-                return unprocessed
-            }
-            unprocessed?.release()
+        val mic = runCatching {
+            AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                RECORDING_SAMPLE_RATE,
+                CHANNEL_CONFIG,
+                AUDIO_FORMAT,
+                bufferSize,
+            )
+        }.getOrNull()
+        if (mic != null && mic.state == AudioRecord.STATE_INITIALIZED) {
+            return mic
         }
+        mic?.release()
         return AudioRecord(
-            MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             RECORDING_SAMPLE_RATE,
             CHANNEL_CONFIG,
             AUDIO_FORMAT,
