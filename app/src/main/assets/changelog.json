@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.15",
+    "versionName": "0.0.15",
+    "releaseDate": "2026-12-31T12:48:00Z",
+    "description": "## Highlights\n- **Always-On Poweramp Audio Processing:** 64-bit float Poweramp DVC makeup headroom (`+2.4 dB`), sub-bass & treble presence shelves (`+1.2 dB`), natural stereo stage (`1.08x`), anti-clip soft-knee limiter, AudioFlinger `LoudnessEnhancer` (`0` to `+15.0 dB`, default `+3.0 dB`), flat-band Preamp DSP fix (`-12` to `+15 dB`), `+8 dB` normalization ceiling, and the 1-tap **Poweramp** Clarity preset.\n- **About Bottom Discord Support:** Kept **Green Yuri**, GitHub, and `@yukinaizanami` at the top, and added a single **Pookify Support • Join Discord** button at the bottom below **Buy me a coffee • yukinaizanami**.\n- **Complete Pookify Logos & Branding:** Replaced all remaining legacy flame/app icons, updated `fastlane/`, `NOTICE`, deep links, and kept the animated Kafka kuru-kuru release update GIF."
+  },
+  {
     "tagName": "v0.0.14",
     "versionName": "0.0.14",
     "releaseDate": "2026-12-31T12:15:00Z",

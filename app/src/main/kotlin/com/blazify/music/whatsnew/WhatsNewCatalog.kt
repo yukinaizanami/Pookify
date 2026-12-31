@@ -102,7 +102,7 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
-                version = "0.0.14",
+                version = "0.0.15",
                 entries =
                     listOf(
                         FeatureEntry(
