@@ -115,11 +115,18 @@ import com.blazify.lastfm.LastFM
 import com.blazify.music.MainActivity
 import com.blazify.music.R
 import com.blazify.music.constants.AndroidAutoTargetPlaylistKey
+import com.blazify.music.constants.AudioBufferMsKey
 import com.blazify.music.constants.AudioNormalizationKey
+import com.blazify.music.constants.AudioOutputModeKey
 import com.blazify.music.constants.SpatialSoundKey
 import com.blazify.music.constants.AudioOffload
 import com.blazify.music.constants.AudioQualityKey
+import com.blazify.music.constants.AudioTargetBitDepthKey
+import com.blazify.music.constants.AudioTargetSampleRateKey
 import com.blazify.music.constants.AudioTrackPlaybackParamsKey
+import com.blazify.music.constants.DspPrecisionKey
+import com.blazify.music.constants.UsbBitPerfectBypassKey
+import com.blazify.music.eq.AudioOutputEngine
 import com.blazify.music.constants.AutoDownloadOnLikeKey
 import com.blazify.music.constants.AutoLoadMoreKey
 import com.blazify.music.constants.AutoSkipNextOnErrorKey
@@ -127,6 +134,13 @@ import com.blazify.music.constants.AutoplayKey
 import com.blazify.music.constants.CrossfadeDurationKey
 import com.blazify.music.constants.CrossfadeEnabledKey
 import com.blazify.music.constants.CrossfadeGaplessKey
+import com.blazify.music.constants.CrossfeedEnabledKey
+import com.blazify.music.constants.HiResFloatOutputKey
+import com.blazify.music.constants.PreampLimiterEnabledKey
+import com.blazify.music.constants.StereoBalanceKey
+import com.blazify.music.constants.StereoWidthKey
+import com.blazify.music.constants.ToneBassDbKey
+import com.blazify.music.constants.ToneTrebleDbKey
 import com.blazify.music.constants.DisableLoadMoreWhenRepeatAllKey
 import com.blazify.music.constants.DiscordActivityNameKey
 import com.blazify.music.constants.DiscordActivityTypeKey
@@ -541,6 +555,24 @@ class MusicService :
     private val playerEqProcessors = HashMap<Player, CustomEqualizerAudioProcessor>()
     @Volatile
     private var cachedSpatialSound = com.blazify.music.eq.audio.SpatialSound.OFF
+
+    @Volatile
+    private var cachedHiResFloatOutput: Boolean = true
+
+    @Volatile
+    private var cachedOutputMode = AudioOutputEngine.OutputMode.AUTO
+
+    @Volatile
+    private var cachedBufferMs: Int = 80
+
+    @Volatile
+    private var cachedTargetSampleRateHz: Int = 0
+
+    @Volatile
+    private var cachedTargetBitDepth: Int = 0
+
+    @Volatile
+    private var cachedUsbBitPerfectBypass: Boolean = false
 
     @Volatile private var discordRpcEnabled = false
     @Volatile private var lastDiscordReconnectAttemptAtMs: Long = 0L
@@ -1345,6 +1377,32 @@ class MusicService :
                 playerSpatialProcessors.values.forEach { it.sound = sound }
             }
 
+        // Poweramp-style DSP settings (Limiter, Crossfeed, Tone Bass/Treble, Width, Balance, Hi-Res Float).
+        dataStore.data
+            .map { prefs ->
+                val mode = AudioOutputEngine.OutputMode.fromId(prefs[AudioOutputModeKey])
+                val bitPerfect = prefs[UsbBitPerfectBypassKey] ?: false
+                val usbAttached = AudioOutputEngine.findUsbDacDevice(this@MusicService) != null
+                val bypassDsp = bitPerfect && usbAttached &&
+                    (mode == AudioOutputEngine.OutputMode.USB_DAC_DIRECT || mode == AudioOutputEngine.OutputMode.AUTO)
+                val dspPrecision = AudioOutputEngine.DspPrecision.fromId(prefs[DspPrecisionKey])
+                (prefs[HiResFloatOutputKey] ?: true) to CustomEqualizerAudioProcessor.DspSettings(
+                    limiterEnabled = prefs[PreampLimiterEnabledKey] ?: true,
+                    crossfeedEnabled = prefs[CrossfeedEnabledKey] ?: false,
+                    toneBassDb = (prefs[ToneBassDbKey] ?: 0f).toDouble().coerceIn(-12.0, 12.0),
+                    toneTrebleDb = (prefs[ToneTrebleDbKey] ?: 0f).toDouble().coerceIn(-12.0, 12.0),
+                    stereoWidth = (prefs[StereoWidthKey] ?: 1f).toDouble().coerceIn(0.0, 2.0),
+                    stereoBalance = (prefs[StereoBalanceKey] ?: 0f).toDouble().coerceIn(-1.0, 1.0),
+                    bitExactBypass = bypassDsp,
+                    float32Precision = dspPrecision == AudioOutputEngine.DspPrecision.FLOAT32,
+                )
+            }
+            .distinctUntilChanged()
+            .collectLatest(scope) { (hiResFloat, dsp) ->
+                cachedHiResFloatOutput = hiResFloat
+                equalizerService.updateDspSettings(dsp)
+            }
+
         combine(
             // Off for the rest of this run once the sound chip has failed a song: on some phones
             // offloaded sound stalls mid-song, and each retry on the same path stalls again.
@@ -1359,6 +1417,8 @@ class MusicService :
             if (crossfadeEnabled ||
                 spatial != com.blazify.music.eq.audio.SpatialSound.OFF ||
                 ignoreAudioFocus ||
+                cachedOutputMode == AudioOutputEngine.OutputMode.AAUDIO_HIRES ||
+                cachedOutputMode == AudioOutputEngine.OutputMode.USB_DAC_DIRECT ||
                 audioMode == AudioManager.MODE_IN_COMMUNICATION ||
                 audioMode == AudioManager.MODE_IN_CALL
             ) {
@@ -1372,17 +1432,50 @@ class MusicService :
                 secondaryPlayer?.setOffloadEnabled(useOffload)
             }
 
-        var isFirstAudioTrackParamsEmit = true
+        var isFirstAudioOutputEmit = true
         dataStore.data
-            .map { it[AudioTrackPlaybackParamsKey] ?: true }
+            .map { prefs ->
+                listOf(
+                    prefs[AudioTrackPlaybackParamsKey] ?: true,
+                    AudioOutputEngine.OutputMode.fromId(prefs[AudioOutputModeKey]),
+                    (prefs[AudioBufferMsKey] ?: 80).coerceIn(20, 250),
+                    prefs[AudioTargetSampleRateKey] ?: 0,
+                    prefs[AudioTargetBitDepthKey] ?: 0,
+                    prefs[UsbBitPerfectBypassKey] ?: false,
+                )
+            }
             .distinctUntilChanged()
-            .collectLatest(scope) { useAudioTrackParams ->
-                if (isFirstAudioTrackParamsEmit) {
-                    isFirstAudioTrackParamsEmit = false
+            .collectLatest(scope) { config ->
+                val useAudioTrackParams = config[0] as Boolean
+                val outputMode = config[1] as AudioOutputEngine.OutputMode
+                val bufferMs = config[2] as Int
+                val targetSampleRate = config[3] as Int
+                val targetBitDepth = config[4] as Int
+                val bitPerfectBypass = config[5] as Boolean
+
+                cachedOutputMode = outputMode
+                cachedBufferMs = bufferMs
+                cachedTargetSampleRateHz = targetSampleRate
+                cachedTargetBitDepth = targetBitDepth
+                cachedUsbBitPerfectBypass = bitPerfectBypass
+
+                AudioOutputEngine.applyUsbDacPreferences(
+                    context = this@MusicService,
+                    mode = outputMode,
+                    targetSampleRateHz = targetSampleRate,
+                    targetBitDepth = targetBitDepth,
+                    bitPerfectBypass = bitPerfectBypass,
+                )
+
+                if (isFirstAudioOutputEmit) {
+                    isFirstAudioOutputEmit = false
                     return@collectLatest
                 }
 
-                Timber.tag("MusicService").i("AudioTrackPlaybackParams changed to: $useAudioTrackParams")
+                Timber.tag("MusicService").i(
+                    "Audio output config changed: mode=%s buffer=%dms rate=%d bits=%d params=%s",
+                    outputMode, bufferMs, targetSampleRate, targetBitDepth, useAudioTrackParams,
+                )
 
                 val currentIndex = player.currentMediaItemIndex
                 val currentPosition = player.currentPosition
@@ -1811,12 +1904,24 @@ class MusicService :
             val skipSilence = prefs[SkipSilenceKey] ?: false
             val instantSkip = prefs[SkipSilenceInstantKey] ?: false
             silenceProcessor.instantModeEnabled = skipSilence && instantSkip
+            cachedOutputMode = AudioOutputEngine.OutputMode.fromId(prefs[AudioOutputModeKey])
+            cachedBufferMs = (prefs[AudioBufferMsKey] ?: 80).coerceIn(20, 250)
+            cachedTargetSampleRateHz = prefs[AudioTargetSampleRateKey] ?: 0
+            cachedTargetBitDepth = prefs[AudioTargetBitDepthKey] ?: 0
+            cachedUsbBitPerfectBypass = prefs[UsbBitPerfectBypassKey] ?: false
+            cachedHiResFloatOutput = prefs[HiResFloatOutputKey] ?: true
             prefs[AudioTrackPlaybackParamsKey] ?: true
         } else {
             runBlocking {
                 val skipSilence = dataStore.get(SkipSilenceKey, false)
                 val instantSkip = dataStore.get(SkipSilenceInstantKey, false)
                 silenceProcessor.instantModeEnabled = skipSilence && instantSkip
+                cachedOutputMode = AudioOutputEngine.OutputMode.fromId(dataStore.get(AudioOutputModeKey, "auto"))
+                cachedBufferMs = dataStore.get(AudioBufferMsKey, 80).coerceIn(20, 250)
+                cachedTargetSampleRateHz = dataStore.get(AudioTargetSampleRateKey, 0)
+                cachedTargetBitDepth = dataStore.get(AudioTargetBitDepthKey, 0)
+                cachedUsbBitPerfectBypass = dataStore.get(UsbBitPerfectBypassKey, false)
+                cachedHiResFloatOutput = dataStore.get(HiResFloatOutputKey, true)
                 dataStore.get(AudioTrackPlaybackParamsKey, true)
             }
         }
@@ -6057,8 +6162,16 @@ class MusicService :
             enableAudioTrackPlaybackParams: Boolean,
         ) = DefaultAudioSink
             .Builder(this@MusicService)
-            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableFloatOutput(
+                AudioOutputEngine.shouldEnableFloatOutput(
+                    mode = cachedOutputMode,
+                    targetBitDepth = cachedTargetBitDepth,
+                    hiResFloatPref = enableFloatOutput || cachedHiResFloatOutput,
+                ),
+            )
             .setEnableAudioTrackPlaybackParams(useAudioTrackPlaybackParams)
+            .setAudioTrackBufferSizeProvider(AudioOutputEngine.bufferSizeProvider(cachedBufferMs))
+            .setAudioTrackProvider(AudioOutputEngine.createAudioTrackProvider(cachedOutputMode))
             .setAudioProcessorChain(
                 DefaultAudioSink.DefaultAudioProcessorChain(
                     arrayOf(

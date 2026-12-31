@@ -142,7 +142,7 @@ fun AppearanceSettings(
             defaultValue = DefaultThemeColor.toArgb(),
         )
     // Check if user has selected a custom color (not the default/dynamic color)
-    val isUsingCustomColor = selectedThemeColorInt != DefaultThemeColor.toArgb()
+    val isUsingCustomColor = !dynamicTheme && selectedThemeColorInt != DefaultThemeColor.toArgb()
 
     // Mini-player design and background, slider style, default tab, grid size and
     // slim navbar are set in Look & Feel, which has a live preview for them.

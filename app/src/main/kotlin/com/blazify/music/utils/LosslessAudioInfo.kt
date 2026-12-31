@@ -99,8 +99,9 @@ object LosslessAudioInfo {
                     }
                     val sampleRate = format.optInt(MediaFormat.KEY_SAMPLE_RATE)
                     val channels = format.optInt(MediaFormat.KEY_CHANNEL_COUNT)
-                    val bitrate = format.optInt(MediaFormat.KEY_BIT_RATE)?.div(1000)
-                    val bitDepth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    val rawBitrateBps = format.optInt(MediaFormat.KEY_BIT_RATE)
+                    val bitrate = rawBitrateBps?.div(1000)
+                    val parsedBitDepth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         when (format.optInt(MediaFormat.KEY_PCM_ENCODING)) {
                             android.media.AudioFormat.ENCODING_PCM_16BIT -> 16
                             android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
@@ -110,6 +111,12 @@ object LosslessAudioInfo {
                             else -> null
                         }
                     } else null
+                    val bitDepth = parsedBitDepth ?: inferLosslessBitDepth(
+                        codec = codec,
+                        sampleRateHz = sampleRate,
+                        channels = channels,
+                        rawBitrateBps = rawBitrateBps,
+                    )
                     return@runCatching Spec(codec, sampleRate, bitDepth, channels, bitrate)
                 }
                 null
@@ -117,6 +124,27 @@ object LosslessAudioInfo {
                 extractor.release()
             }
         }.getOrNull()
+    }
+
+    private fun inferLosslessBitDepth(
+        codec: String,
+        sampleRateHz: Int?,
+        channels: Int?,
+        rawBitrateBps: Int?,
+    ): Int? {
+        if (sampleRateHz == null || channels == null || rawBitrateBps == null) return null
+        if (sampleRateHz <= 0 || channels <= 0 || rawBitrateBps <= 0) return null
+        val bitsPerSample = rawBitrateBps.toDouble() / (sampleRateHz.toDouble() * channels.toDouble())
+        return when (codec) {
+            "WAV/PCM" -> when {
+                bitsPerSample >= 28.0 -> 32
+                bitsPerSample >= 20.0 -> 24
+                bitsPerSample >= 12.0 -> 16
+                else -> null
+            }
+            "FLAC", "ALAC" -> if (bitsPerSample > 16.5) 24 else null
+            else -> null
+        }
     }
 
     private fun MediaFormat.optInt(key: String): Int? =

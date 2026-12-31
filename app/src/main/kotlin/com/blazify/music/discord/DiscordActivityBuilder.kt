@@ -101,17 +101,29 @@ object DiscordActivityBuilder {
                 baseDetails
             }
             renderedBtn1Label = if (btn1Enabled) {
-                DiscordTemplateRenderer.render(
-                    btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL },
-                    displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
-                )
+                val usePlatformDefaultLabel = btn1Label.isBlank() ||
+                    (btn1Label == DiscordDefaults.BUTTON1_LABEL && effectivePlatform != "ytmusic")
+                if (usePlatformDefaultLabel) {
+                    fallbackBtn1Label
+                } else {
+                    DiscordTemplateRenderer.render(
+                        btn1Label,
+                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                    )
+                }
             } else null
             renderedBtn1Url = if (btn1Enabled) {
-                val raw = DiscordTemplateRenderer.render(
-                    btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE },
-                    displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
-                )
-                raw.ifBlank { fallbackBtn1Url }
+                val usePlatformDefaultUrl = btn1Url.isBlank() ||
+                    (btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE && effectivePlatform != "ytmusic")
+                if (usePlatformDefaultUrl) {
+                    fallbackBtn1Url
+                } else {
+                    val raw = DiscordTemplateRenderer.render(
+                        btn1Url,
+                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                    )
+                    sanitizeButtonUrl(raw, fallbackBtn1Url, spotifyUrl)
+                }
             } else null
             renderedBtn2Label = if (btn2Enabled) {
                 DiscordTemplateRenderer.render(
@@ -176,5 +188,24 @@ object DiscordActivityBuilder {
         )
 
         return result
+    }
+
+    internal fun sanitizeButtonUrl(
+        rawUrl: String,
+        fallbackUrl: String,
+        spotifyFallbackUrl: String,
+    ): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank()) return fallbackUrl
+        if (trimmed.endsWith("/track/") || trimmed.endsWith("/watch?v=")) {
+            return if (trimmed.contains("open.spotify.com")) spotifyFallbackUrl else fallbackUrl
+        }
+        if (trimmed.startsWith(DiscordDefaults.SPOTIFY_TRACK_URL)) {
+            val idPart = trimmed.removePrefix(DiscordDefaults.SPOTIFY_TRACK_URL).substringBefore('?')
+            if (idPart.length != 22) {
+                return spotifyFallbackUrl
+            }
+        }
+        return trimmed
     }
 }

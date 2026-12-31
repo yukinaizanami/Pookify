@@ -51,24 +51,34 @@ import androidx.compose.ui.unit.sp
 import com.blazify.music.R
 import com.blazify.music.eq.AudioEffectsState
 import com.blazify.music.eq.data.EqPresets
+import com.blazify.music.eq.data.FilterType
 import com.blazify.music.eq.data.ParametricEQBand
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Gain range of each band, in dB either side of flat. */
 private const val GAIN_RANGE = 12f
 
 /**
- * The equalizer proper: a live response curve, a preset row, one drag handle per
- * band, preamp, and the platform effects that sit after the EQ.
+ * The equalizer proper: a live response curve, 10/32-band mode switch, a preset row,
+ * one drag handle per band, preamp, stereo width/balance, and platform effects.
  */
 @Composable
 fun EqEditor(
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
+    bandCount: Int,
+    onBandCountChange: (Int) -> Unit,
     bandGains: List<Double>,
     onBandGainChange: (Int, Double) -> Unit,
     preamp: Double,
     onPreampChange: (Double) -> Unit,
+    toneBassDb: Double,
+    toneTrebleDb: Double,
+    stereoWidth: Double,
+    onStereoWidthChange: (Float) -> Unit,
+    stereoBalance: Double,
+    onStereoBalanceChange: (Float) -> Unit,
     presetId: String?,
     onPresetSelected: (String) -> Unit,
     onReset: () -> Unit,
@@ -77,6 +87,9 @@ fun EqEditor(
     onVirtualizerChange: (Int) -> Unit,
     onReverbChange: (Int) -> Unit,
 ) {
+    val activeFrequencies = EqPresets.frequenciesFor(bandCount)
+    val bandQ = EqPresets.bandQFor(bandCount)
+
     Column(modifier = Modifier.fillMaxWidth()) {
         // Master switch
         Card(
@@ -103,9 +116,17 @@ fun EqEditor(
             }
         }
 
-        // Live response curve for what the sliders currently say.
-        val bands = EqPresets.FREQUENCIES.mapIndexed { index, frequency ->
-            ParametricEQBand(frequency = frequency, gain = bandGains.getOrElse(index) { 0.0 })
+        // Live response curve combining EQ bands + Poweramp Bass/Treble tone shelves.
+        val bands = buildList {
+            activeFrequencies.forEachIndexed { index, frequency ->
+                add(ParametricEQBand(frequency = frequency, gain = bandGains.getOrElse(index) { 0.0 }, q = bandQ))
+            }
+            if (abs(toneBassDb) > 0.05) {
+                add(ParametricEQBand(frequency = 90.0, gain = toneBassDb, q = 0.707, filterType = FilterType.LSC))
+            }
+            if (abs(toneTrebleDb) > 0.05) {
+                add(ParametricEQBand(frequency = 10_000.0, gain = toneTrebleDb, q = 0.707, filterType = FilterType.HSC))
+            }
         }
         EqFrequencyResponseGraph(bands = bands, preamp = preamp)
 
@@ -140,19 +161,54 @@ fun EqEditor(
             }
         }
 
-        // Band sliders
-        SectionHeader(title = stringResource(R.string.eq_bands))
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        ) {
-            EqPresets.FREQUENCIES.forEachIndexed { index, frequency ->
-                BandSlider(
-                    gain = bandGains.getOrElse(index) { 0.0 }.toFloat(),
-                    frequency = frequency,
-                    onGainChange = { onBandGainChange(index, it.toDouble()) },
-                    modifier = Modifier.weight(1f),
-                )
+        // Band sliders + 10-band / 32-band switch
+        SectionHeader(
+            title = stringResource(R.string.eq_bands),
+            trailing = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PresetChip(
+                        label = "10-Band",
+                        selected = bandCount == 10,
+                        onClick = { onBandCountChange(10) },
+                    )
+                    PresetChip(
+                        label = "32-Band",
+                        selected = bandCount == 32,
+                        onClick = { onBandCountChange(32) },
+                    )
+                }
+            },
+        )
+        if (bandCount == 32) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+            ) {
+                activeFrequencies.forEachIndexed { index, frequency ->
+                    BandSlider(
+                        gain = bandGains.getOrElse(index) { 0.0 }.toFloat(),
+                        frequency = frequency,
+                        onGainChange = { onBandGainChange(index, it.toDouble()) },
+                        modifier = Modifier.width(38.dp),
+                    )
+                }
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            ) {
+                activeFrequencies.forEachIndexed { index, frequency ->
+                    BandSlider(
+                        gain = bandGains.getOrElse(index) { 0.0 }.toFloat(),
+                        frequency = frequency,
+                        onGainChange = { onBandGainChange(index, it.toDouble()) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -173,6 +229,53 @@ fun EqEditor(
             valueRange = -GAIN_RANGE..GAIN_RANGE,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         )
+
+        // Poweramp-style Stereo Stage (Width & L/R Balance)
+        SectionHeader(
+            title = "Stereo Stage & Balance",
+            trailing = {
+                TextButton(
+                    onClick = {
+                        onStereoWidthChange(1f)
+                        onStereoBalanceChange(0f)
+                    },
+                ) {
+                    Text("Center")
+                }
+            },
+        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Stereo Expand / Width", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    text = if (stereoWidth < 0.05) "Mono" else "${(stereoWidth * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Slider(
+                value = stereoWidth.toFloat(),
+                onValueChange = onStereoWidthChange,
+                valueRange = 0f..2f,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("L / R Balance", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    text = when {
+                        abs(stereoBalance) < 0.03 -> "Center"
+                        stereoBalance < 0 -> "L ${(-stereoBalance * 100).roundToInt()}%"
+                        else -> "R ${(stereoBalance * 100).roundToInt()}%"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Slider(
+                value = stereoBalance.toFloat(),
+                onValueChange = onStereoBalanceChange,
+                valueRange = -1f..1f,
+            )
+        }
 
         // Platform effects, which sit after the EQ on the output session.
         SectionHeader(title = stringResource(R.string.eq_effects))
@@ -313,8 +416,12 @@ private fun BandSlider(
 }
 
 private fun Double.toLabel(): String = when {
-    this >= 1000 -> "${(this / 1000).roundToInt()}k"
-    this >= 100 -> roundToInt().toString()
+    this >= 1000 -> {
+        val khz = this / 1000.0
+        if (abs(khz - khz.roundToInt()) < 0.05) "${khz.roundToInt()}k"
+        else "${String.format("%.2g", khz)}k"
+    }
+    abs(this - roundToInt()) > 0.1 -> String.format("%.1f", this)
     else -> roundToInt().toString()
 }
 

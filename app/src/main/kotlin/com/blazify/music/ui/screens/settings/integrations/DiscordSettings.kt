@@ -1115,8 +1115,12 @@ fun DiscordSettings(
 
     if (showSpotifyLinkDialog && song != null) {
         val currentSong = song!!
-        var spotifyInput by remember { mutableStateOf(currentSpotifyMeta?.spotifyId.orEmpty()) }
-        var spotifyNameInput by remember { mutableStateOf(currentSpotifyMeta?.spotifyName ?: currentSong.song.title) }
+        var spotifyInput by remember(currentSong.song.id, currentSpotifyMeta) {
+            mutableStateOf(currentSpotifyMeta?.spotifyId.orEmpty())
+        }
+        var spotifyNameInput by remember(currentSong.song.id, currentSpotifyMeta) {
+            mutableStateOf(currentSpotifyMeta?.spotifyName ?: currentSong.song.title)
+        }
         var resolving by remember { mutableStateOf(false) }
         var linkError by remember { mutableStateOf<String?>(null) }
 
@@ -1360,7 +1364,13 @@ fun RichPresence(
         baseRenderedDetails
     }
     val renderedBtn1Label = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+        val usePlatformDefaultLabel = btn1Label.isBlank() ||
+            (btn1Label == DiscordDefaults.BUTTON1_LABEL && previewPlatform != "ytmusic")
+        if (usePlatformDefaultLabel) {
+            previewDefaultLabel
+        } else {
+            DiscordTemplateRenderer.render(btn1Label, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+        }
     } else {
         previewDefaultLabel
     }
@@ -1370,8 +1380,15 @@ fun RichPresence(
         DiscordDefaults.BUTTON2_LABEL
     }
     val renderedBtn1Url = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
-            .ifBlank { previewDefaultUrl }
+        val usePlatformDefaultUrl = btn1Url.isBlank() ||
+            (btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE && previewPlatform != "ytmusic")
+        if (usePlatformDefaultUrl) {
+            previewDefaultUrl
+        } else {
+            val rendered = DiscordTemplateRenderer.render(btn1Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+            val spotifyFallback = if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else "https://open.spotify.com/search/$encodedQuery"
+            com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultUrl, spotifyFallback)
+        }
     } else {
         previewDefaultUrl
     }

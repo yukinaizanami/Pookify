@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,10 +47,17 @@ import androidx.navigation.NavController
 import com.blazify.music.BuildConfig
 import com.blazify.music.LocalPlayerAwareWindowInsets
 import com.blazify.music.R
+import com.blazify.music.constants.AudioBufferMsKey
 import com.blazify.music.constants.AudioNormalizationKey
 import com.blazify.music.constants.AudioOffload
+import com.blazify.music.constants.AudioOutputModeKey
+import com.blazify.music.constants.AudioTargetBitDepthKey
+import com.blazify.music.constants.AudioTargetSampleRateKey
+import com.blazify.music.constants.DspPrecisionKey
 import com.blazify.music.constants.IgnoreAudioFocusKey
 import com.blazify.music.constants.AudioTrackPlaybackParamsKey
+import com.blazify.music.constants.UsbBitPerfectBypassKey
+import com.blazify.music.eq.AudioOutputEngine
 import com.blazify.music.constants.AudioQuality
 import com.blazify.music.constants.AudioQualityKey
 import com.blazify.music.constants.AutoDownloadOnLikeKey
@@ -198,6 +206,23 @@ fun PlayerSettings(
         key = AudioTrackPlaybackParamsKey,
         defaultValue = true
     )
+
+    val context = LocalContext.current
+    val (outputModeId, onOutputModeIdChange) = rememberPreference(AudioOutputModeKey, AudioOutputEngine.OutputMode.AUTO.id)
+    val outputMode = AudioOutputEngine.OutputMode.fromId(outputModeId)
+    val (targetSampleRate, onTargetSampleRateChange) = rememberPreference(AudioTargetSampleRateKey, 0)
+    val (targetBitDepth, onTargetBitDepthChange) = rememberPreference(AudioTargetBitDepthKey, 0)
+    val (bufferMs, onBufferMsChange) = rememberPreference(AudioBufferMsKey, 80)
+    val (dspPrecisionId, onDspPrecisionIdChange) = rememberPreference(DspPrecisionKey, AudioOutputEngine.DspPrecision.FLOAT64.id)
+    val dspPrecision = AudioOutputEngine.DspPrecision.fromId(dspPrecisionId)
+    val (usbBitPerfectBypass, onUsbBitPerfectBypassChange) = rememberPreference(UsbBitPerfectBypassKey, false)
+
+    var showOutputModeDialog by remember { mutableStateOf(false) }
+    var showSampleRateDialog by remember { mutableStateOf(false) }
+    var showBitDepthDialog by remember { mutableStateOf(false) }
+    var showBufferMsDialog by remember { mutableStateOf(false) }
+    var showDspPrecisionDialog by remember { mutableStateOf(false) }
+    var outputDeviceReport by remember { mutableStateOf(AudioOutputEngine.inspectActiveOutput(context)) }
 
     val (varispeed, onVarispeedChange) = rememberPreference(
         key = VarispeedKey,
@@ -352,6 +377,85 @@ fun PlayerSettings(
             current = loudnessLevel,
             values = LoudnessLevel.values().toList(),
             valueText = { getLoudnessLevelLabel(it) }
+        )
+    }
+
+    if (showOutputModeDialog) {
+        EnumDialog(
+            onDismiss = { showOutputModeDialog = false },
+            onSelect = {
+                onOutputModeIdChange(it.id)
+                outputDeviceReport = AudioOutputEngine.inspectActiveOutput(context)
+                showOutputModeDialog = false
+            },
+            title = "Audio Output Method",
+            current = outputMode,
+            values = AudioOutputEngine.OutputMode.entries.toList(),
+            valueText = { "${it.label} — ${it.subtitle}" },
+        )
+    }
+
+    if (showSampleRateDialog) {
+        EnumDialog(
+            onDismiss = { showSampleRateDialog = false },
+            onSelect = {
+                onTargetSampleRateChange(it)
+                showSampleRateDialog = false
+            },
+            title = "Target USB DAC Sample Rate",
+            current = targetSampleRate,
+            values = AudioOutputEngine.SAMPLE_RATE_OPTIONS,
+            valueText = { AudioOutputEngine.formatSampleRateLabel(it) },
+        )
+    }
+
+    if (showBitDepthDialog) {
+        EnumDialog(
+            onDismiss = { showBitDepthDialog = false },
+            onSelect = {
+                onTargetBitDepthChange(it)
+                showBitDepthDialog = false
+            },
+            title = "Sample Format / Bit Depth",
+            current = targetBitDepth,
+            values = AudioOutputEngine.BIT_DEPTH_OPTIONS,
+            valueText = { AudioOutputEngine.formatBitDepthLabel(it) },
+        )
+    }
+
+    if (showBufferMsDialog) {
+        EnumDialog(
+            onDismiss = { showBufferMsDialog = false },
+            onSelect = {
+                onBufferMsChange(it)
+                showBufferMsDialog = false
+            },
+            title = "Audio Output Buffer Size",
+            current = bufferMs,
+            values = AudioOutputEngine.BUFFER_MS_OPTIONS,
+            valueText = {
+                when (it) {
+                    20 -> "20 ms (Ultra Low Latency)"
+                    40 -> "40 ms (Low Latency)"
+                    80 -> "80 ms (Balanced)"
+                    150 -> "150 ms (Safe Hi-Res)"
+                    else -> "250 ms (Max Stability / 192 kHz USB DAC)"
+                }
+            },
+        )
+    }
+
+    if (showDspPrecisionDialog) {
+        EnumDialog(
+            onDismiss = { showDspPrecisionDialog = false },
+            onSelect = {
+                onDspPrecisionIdChange(it.id)
+                showDspPrecisionDialog = false
+            },
+            title = "DSP Processing Precision",
+            current = dspPrecision,
+            values = AudioOutputEngine.DspPrecision.entries.toList(),
+            valueText = { it.label },
         )
     }
 
@@ -725,6 +829,77 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { onAudioTrackPlaybackParamsChange(!audioTrackPlaybackParams) }
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.graphic_eq),
+                    title = { Text("Hardware Output: ${outputDeviceReport.deviceTypeLabel}") },
+                    description = {
+                        val rates = outputDeviceReport.supportedSampleRates.joinToString("/") {
+                            if (it % 1000 == 0) "${it / 1000}k" else "${it / 1000.0}k"
+                        }
+                        val depths = outputDeviceReport.supportedBitDepths.joinToString("/") { "${it}bit" }
+                        val bp = when {
+                            outputDeviceReport.bitPerfectActive -> "Bit-Perfect ACTIVE"
+                            outputDeviceReport.supportsBitPerfectUsb -> "Bit-Perfect USB Supported"
+                            outputDeviceReport.isUsbDac -> "USB DAC Ready"
+                            else -> "Tap to refresh route"
+                        }
+                        Text("${outputDeviceReport.deviceName} • $depths • $rates • $bp")
+                    },
+                    onClick = { outputDeviceReport = AudioOutputEngine.inspectActiveOutput(context) },
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.discover_tune),
+                    title = { Text("Output Driver (AAudio / USB DAC / AudioTrack)") },
+                    description = { Text("${outputMode.label} — ${outputMode.subtitle}") },
+                    onClick = { showOutputModeDialog = true },
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.discover_tune),
+                    title = { Text("USB DAC Target Sample Rate") },
+                    description = { Text(AudioOutputEngine.formatSampleRateLabel(targetSampleRate)) },
+                    onClick = { showSampleRateDialog = true },
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.discover_tune),
+                    title = { Text("Sample Format / Bit Depth") },
+                    description = { Text(AudioOutputEngine.formatBitDepthLabel(targetBitDepth)) },
+                    onClick = { showBitDepthDialog = true },
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.speed),
+                    title = { Text("Audio Buffer Size") },
+                    description = { Text("$bufferMs ms AudioTrack PCM buffer") },
+                    onClick = { showBufferMsDialog = true },
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.discover_tune),
+                    title = { Text("DSP Precision") },
+                    description = { Text(dspPrecision.label) },
+                    onClick = { showDspPrecisionDialog = true },
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.graphic_eq),
+                    title = { Text("USB DAC Bit-Perfect Direct Bypass") },
+                    description = {
+                        Text("Android 14+ MIXER_BEHAVIOR_BIT_PERFECT when USB DAC is connected (bypasses EQ/DSP)")
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = usbBitPerfectBypass,
+                            onCheckedChange = onUsbBitPerfectBypassChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (usbBitPerfectBypass) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onUsbBitPerfectBypassChange(!usbBitPerfectBypass) },
                 ))
                 // Only show Cast setting in GMS builds (not in F-Droid/FOSS)
                 if (BuildConfig.CAST_AVAILABLE) {

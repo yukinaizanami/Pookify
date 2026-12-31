@@ -1358,14 +1358,30 @@ fun BottomSheetPlayer(
                     val npFormat by remember(playerConnection) {
                         playerConnection.currentFormat
                     }.collectAsStateWithLifecycle(null)
-                    val npReport = remember(npFormat) {
-                        npFormat?.let { com.blazify.music.eq.AudioFidelityEngine.fromFormat(it) }
+                    val npLocalSpec by androidx.compose.runtime.produceState<com.blazify.music.utils.LosslessAudioInfo.Spec?>(
+                        initialValue = null,
+                        currentSong?.song?.id,
+                        currentSong?.song?.localPath,
+                    ) {
+                        val s = currentSong?.song
+                        val localPath = s?.localPath
+                        value = if (s != null && com.blazify.music.utils.LocalMusic.isLocal(s.id) && !localPath.isNullOrBlank()) {
+                            com.blazify.music.utils.LosslessAudioInfo.inspect(context, android.net.Uri.parse(localPath))
+                        } else {
+                            null
+                        }
+                    }
+                    val npReport = remember(npLocalSpec, npFormat) {
+                        npLocalSpec?.let { com.blazify.music.eq.AudioFidelityEngine.fromLocal(it) }
+                            ?: npFormat?.let { com.blazify.music.eq.AudioFidelityEngine.fromFormat(it) }
                     }
                     npReport?.let { rep ->
                         val specPart = buildList {
                             add(rep.codec)
                             if (rep.bitDepth != null && rep.sampleRateHz != null) {
-                                add("${rep.bitDepth}/${rep.sampleRateHz / 1000}")
+                                val srKhz = rep.sampleRateHz / 1000.0
+                                val srStr = if (srKhz % 1.0 == 0.0) "${srKhz.toInt()}" else String.format("%.1f", srKhz)
+                                add("${rep.bitDepth}/$srStr")
                             } else if (rep.bitrateKbps != null) {
                                 add("${rep.bitrateKbps}")
                             }
@@ -1382,7 +1398,7 @@ fun BottomSheetPlayer(
                                 },
                         ) {
                             Text(
-                                text = "$specPart • ${rep.score}",
+                                text = "$specPart • FID ${rep.score}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (rep.isLossless) com.blazify.music.ui.theme.BlazeThemeColor else TextBackgroundColor.copy(alpha = 0.85f),

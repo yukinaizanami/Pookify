@@ -149,7 +149,9 @@ fun ThemeControls(
     pureBlack: Boolean,
     onPureBlackChange: (Boolean) -> Unit,
     selectedThemeColor: Color,
-    onSelectedThemeColorChange: (Color) -> Unit
+    onSelectedThemeColorChange: (Color) -> Unit,
+    dynamicTheme: Boolean = false,
+    onDynamicThemeChange: ((Boolean) -> Unit)? = null,
 ) {
     Card(
         modifier = Modifier
@@ -243,7 +245,7 @@ fun ThemeControls(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                val isAutoSongTheme = selectedThemeColor == DefaultThemeColor
+                val isAutoSongTheme = dynamicTheme || selectedThemeColor == DefaultThemeColor
                 val isCustomColor = !isAutoSongTheme &&
                     PaletteColors.none { it.seedColor == selectedThemeColor }
                 var showColorPicker by rememberSaveable { mutableStateOf(false) }
@@ -254,12 +256,21 @@ fun ThemeControls(
                 ) {
                     FilterChip(
                         selected = isAutoSongTheme,
-                        onClick = { onSelectedThemeColorChange(DefaultThemeColor) },
+                        onClick = {
+                            onDynamicThemeChange?.invoke(true)
+                            onSelectedThemeColorChange(DefaultThemeColor)
+                        },
                         label = { Text("Auto (Song)") },
                     )
                     FilterChip(
                         selected = !isAutoSongTheme,
-                        onClick = { showColorPicker = true },
+                        onClick = {
+                            onDynamicThemeChange?.invoke(false)
+                            if (selectedThemeColor == DefaultThemeColor) {
+                                onSelectedThemeColorChange(com.blazify.music.ui.theme.BlazeThemeColor)
+                            }
+                            showColorPicker = true
+                        },
                         label = {
                             val hexLabel = if (isAutoSongTheme) {
                                 "Manual (Hex)"

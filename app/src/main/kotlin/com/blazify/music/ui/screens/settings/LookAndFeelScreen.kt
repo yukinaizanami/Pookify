@@ -129,7 +129,7 @@ fun LookAndFeelScreen(
     val (_, onPureBlackMiniPlayerChange) = rememberPreference(PureBlackMiniPlayerKey, defaultValue = true)
     val (selectedThemeColorInt, onSelectedThemeColorChange) =
         rememberPreference(SelectedThemeColorKey, BlazeThemeColor.toArgb())
-    val (_, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
+    val (dynamicTheme, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
     val selectedThemeColor = Color(selectedThemeColorInt)
 
     val onPureBlackChange: (Boolean) -> Unit = { enabled ->
@@ -210,6 +210,8 @@ fun LookAndFeelScreen(
                             onPureBlackChange = onPureBlackChange,
                             selectedThemeColor = selectedThemeColor,
                             onSelectedThemeColorChange = handleColorSelection,
+                            dynamicTheme = dynamicTheme,
+                            onDynamicThemeChange = onDynamicThemeChange,
                         )
 
                     LookFeelTab.PLAYER ->

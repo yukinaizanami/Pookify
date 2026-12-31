@@ -1,6 +1,8 @@
 package com.blazify.music.discord
 
 import timber.log.Timber
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 object DiscordTemplateRenderer {
     private const val TAG = "DiscordSvc"
@@ -15,8 +17,13 @@ object DiscordTemplateRenderer {
         spotifyName: String = "",
     ): String {
         val effectiveSpotifyName = spotifyName.ifBlank { title }
+        val encodedQuery = URLEncoder.encode(
+            "$artist $effectiveSpotifyName".trim().ifEmpty { effectiveSpotifyName },
+            StandardCharsets.UTF_8.name(),
+        )
         val effectiveSpotifyUrl =
-            if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId" else ""
+            if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
+            else "https://open.spotify.com/search/$encodedQuery"
         val result = template
             .replace("{song.name}", title)
             .replace("{song.id}", songId)

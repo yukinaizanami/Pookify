@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.7",
+    "versionName": "0.0.7",
+    "releaseDate": "2026-12-31T04:45:00Z",
+    "description": "## Highlights\n- **Poweramp-Style 32-Band Graphic & Parametric EQ:** Switch between **10-Band** and **32-Band ISO (16 Hz – 20 kHz)** with smooth log-frequency curve resampling, live frequency response graph, and instant presets.\n- **Hi-Res 24-bit / 32-bit / Float FLAC DSP:** `CustomEqualizerAudioProcessor` now processes 16-bit, 24-bit, 32-bit, and 32-bit float PCM natively in 64-bit double precision with dedicated **Tone Bass/Treble shelves**, **Headphone Crossfeed**, **Stereo Expand / Width**, **L/R Balance**, and **Anti-Clip Soft Limiter**.\n- **Hardware USB DAC, AAudio & Buffer Engine:** New **Audio Output & Hardware DAC** controls under **Player & Audio** with live DAC capabilities inspection, **AAudio / Hi-Res Fast Path**, **USB DAC Hardware Direct (Android 14+ Bit-Perfect)**, **Target Sample Rate / Bit Depth**, **Audio Buffer Size (20–250 ms)**, and **DSP Precision**."
+  },
+  {
     "tagName": "v0.0.6",
     "versionName": "0.0.6",
     "releaseDate": "2026-12-31T04:10:00Z",

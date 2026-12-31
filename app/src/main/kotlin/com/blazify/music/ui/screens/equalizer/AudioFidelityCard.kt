@@ -45,39 +45,49 @@ import com.blazify.music.constants.CrossfeedEnabledKey
 import com.blazify.music.constants.HiResFloatOutputKey
 import com.blazify.music.constants.PreampLimiterEnabledKey
 import com.blazify.music.eq.AudioFidelityEngine
+import com.blazify.music.eq.audio.CustomEqualizerAudioProcessor
 import com.blazify.music.ui.theme.BlazeThemeColor
 import com.blazify.music.utils.rememberPreference
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Poweramp-style Fidelity Score, live bit-depth / sample-rate telemetry,
- * rotary Bass & Treble knobs, Hi-Res / Limiter / Auto-EQ switches,
- * quick Stereo/Reverb/Crossfeed controls, and one-tap Clarity DSP presets.
+ * Poweramp-style dual Fidelity & SP Score (Signal Path) telemetry card,
+ * live bit-depth / sample-rate chips, rotary Bass & Treble knobs,
+ * Hi-Res / Limiter / Auto-EQ switches, quick Stereo/Reverb/Crossfeed pills,
+ * and one-tap Clarity DSP presets.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AudioFidelityCard(
     songTitle: String?,
     report: AudioFidelityEngine.Report?,
+    spReport: AudioFidelityEngine.SignalPathReport?,
+    activePcm: CustomEqualizerAudioProcessor.ActivePcmFormat?,
     bandGains: List<Double>,
     preampDb: Double,
     eqEnabled: Boolean,
+    toneBassDb: Double,
+    toneTrebleDb: Double,
+    limiterEnabled: Boolean,
+    crossfeedEnabled: Boolean,
+    dspPrecisionLabel: String,
+    outputModeLabel: String,
     bassBoost: Int,
     virtualizer: Int,
     reverbPreset: Int,
     onApplyClarity: (AudioFidelityEngine.ClarityProfile) -> Unit,
     onBassKnobChange: (Float) -> Unit,
     onTrebleKnobChange: (Float) -> Unit,
+    onLimiterChange: (Boolean) -> Unit,
+    onCrossfeedChange: (Boolean) -> Unit,
     onBassBoostToggle: (Int) -> Unit,
     onVirtualizerToggle: (Int) -> Unit,
     onReverbToggle: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (hiResEnabled, onHiResChange) = rememberPreference(HiResFloatOutputKey, true)
-    val (limiterEnabled, onLimiterChange) = rememberPreference(PreampLimiterEnabledKey, true)
     val (autoEqDevice, onAutoEqDeviceChange) = rememberPreference(AutoEqByDeviceKey, false)
-    val (crossfeedEnabled, onCrossfeedChange) = rememberPreference(CrossfeedEnabledKey, false)
 
     val score = report?.score ?: 0
     val ringColor = when {
@@ -88,10 +98,20 @@ fun AudioFidelityCard(
         score >= 48 -> Color(0xFFFBBF24)
         else -> MaterialTheme.colorScheme.error
     }
-    val clipRisk = eqEnabled && !limiterEnabled && AudioFidelityEngine.isClipRisk(bandGains, preampDb)
+    val spScore = spReport?.spScore ?: 0
+    val spRingColor = when {
+        spReport == null -> MaterialTheme.colorScheme.outlineVariant
+        spReport.clipRisk -> MaterialTheme.colorScheme.error
+        spReport.bitPerfect || spScore >= 92 -> Color(0xFF38BDF8)
+        spScore >= 80 -> BlazeThemeColor
+        spScore >= 62 -> Color(0xFFFBBF24)
+        else -> MaterialTheme.colorScheme.error
+    }
+    val clipRisk = spReport?.clipRisk
+        ?: (!limiterEnabled && AudioFidelityEngine.isClipRisk(if (eqEnabled) bandGains else emptyList(), if (eqEnabled) preampDb else 0.0, toneBassDb, toneTrebleDb))
 
-    val bassValue = ((bandGains.getOrElse(0) { 0.0 } + bandGains.getOrElse(1) { 0.0 }) / 2.0).toFloat().coerceIn(-10f, 10f)
-    val trebleValue = ((bandGains.getOrElse(8) { 0.0 } + bandGains.getOrElse(9) { 0.0 }) / 2.0).toFloat().coerceIn(-10f, 10f)
+    val bassValue = toneBassDb.toFloat().coerceIn(-12f, 12f)
+    val trebleValue = toneTrebleDb.toFloat().coerceIn(-12f, 12f)
 
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -100,53 +120,38 @@ fun AudioFidelityCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(68.dp)) {
-                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                    Canvas(modifier = Modifier.size(68.dp)) {
-                        drawArc(
-                            color = trackColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                        drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f * (score.coerceIn(0, 100) / 100f),
-                            useCenter = false,
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (report != null) "$score" else "--",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "FIDELITY",
-                            fontSize = 7.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                ScoreRing(
+                    valueText = if (report != null) "$score" else "--",
+                    label = "FIDELITY",
+                    fraction = if (report != null) score.coerceIn(0, 100) / 100f else 0f,
+                    ringColor = ringColor,
+                )
 
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(8.dp))
+
+                ScoreRing(
+                    valueText = if (spReport != null) "$spScore" else "--",
+                    label = "SP SCORE",
+                    fraction = if (spReport != null) spScore.coerceIn(0, 100) / 100f else 0f,
+                    ringColor = spRingColor,
+                )
+
+                Spacer(Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = report?.tier ?: "Play a track to inspect",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = buildString {
+                            append(report?.tier ?: "Ready")
+                            spReport?.let { append(" • ${it.tier}") }
+                        },
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = ringColor,
+                        color = if (clipRisk) MaterialTheme.colorScheme.error else ringColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = songTitle ?: "Sakura Hi-Res DSP engine ready",
+                        text = songTitle ?: "Play a track to inspect signal path",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -171,6 +176,20 @@ fun AudioFidelityCard(
                                     )
                                 }
                             }
+                            activePcm?.let { pcm ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                ) {
+                                    Text(
+                                        text = "DSP ${pcm.sampleRateHz / 1000.0}k ${pcm.encodingName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -178,15 +197,22 @@ fun AudioFidelityCard(
 
             Spacer(Modifier.height(10.dp))
 
-            val dspMode = if (hiResEnabled) "32-bit Float Hi-Res" else "Standard 16-bit"
-            val limStatus = if (limiterEnabled) "Limiter ON" else "Limiter OFF"
-            val headroomText = if (clipRisk) {
-                "Clip warning: boost exceeds preamp (${String.format("%.1f", preampDb)} dB)"
-            } else {
-                "$dspMode • $limStatus • Preamp ${String.format("%.1f", preampDb)} dB"
-            }
+            val pathLine = spReport?.pipelineStage ?: "$outputModeLabel • $dspPrecisionLabel"
             Text(
-                text = headroomText,
+                text = pathLine,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            val statusLine = spReport?.bottleneckNote ?: run {
+                val limStatus = if (limiterEnabled) "Limiter ON" else "Limiter OFF"
+                "$dspPrecisionLabel • $limStatus • Preamp ${String.format("%.1f", preampDb)} dB"
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = statusLine,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (clipRisk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -247,11 +273,7 @@ fun AudioFidelityCard(
                 QuickAudioChip(
                     label = if (crossfeedEnabled) "Crossfeed ON" else "Crossfeed",
                     active = crossfeedEnabled,
-                    onClick = {
-                        val next = !crossfeedEnabled
-                        onCrossfeedChange(next)
-                        onVirtualizerToggle(if (next) 280 else 0)
-                    },
+                    onClick = { onCrossfeedChange(!crossfeedEnabled) },
                 )
             }
 
@@ -314,6 +336,48 @@ fun AudioFidelityCard(
 }
 
 @Composable
+private fun ScoreRing(
+    valueText: String,
+    label: String,
+    fraction: Float,
+    ringColor: Color,
+) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(62.dp)) {
+        val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        Canvas(modifier = Modifier.size(62.dp)) {
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = ringColor,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
+                useCenter = false,
+                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = valueText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = label,
+                fontSize = 6.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun RotaryKnob(
     label: String,
     value: Float,
@@ -321,7 +385,7 @@ private fun RotaryKnob(
     accent: Color,
 ) {
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val normalized = ((value + 10f) / 20f).coerceIn(0f, 1f)
+    val normalized = ((value + 12f) / 24f).coerceIn(0f, 1f)
     val startAngle = 135f
     val sweepTotal = 270f
     val indicatorDeg = startAngle + normalized * sweepTotal
@@ -337,7 +401,7 @@ private fun RotaryKnob(
                     var current = value
                     detectDragGestures { change, dragAmount ->
                         change.consume()
-                        current = (current - dragAmount.y * 0.08f).coerceIn(-10f, 10f)
+                        current = (current - dragAmount.y * 0.08f).coerceIn(-12f, 12f)
                         onValueChange(current)
                     }
                 },

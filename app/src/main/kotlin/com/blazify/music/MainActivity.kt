@@ -739,16 +739,20 @@ class MainActivity : ComponentActivity() {
 
         val themeColorCache = remember { mutableMapOf<String, Color>() }
 
-        LaunchedEffect(selectedThemeColor) {
+        LaunchedEffect(selectedThemeColor, enableDynamicTheme) {
             if (!enableDynamicTheme) {
-                themeColor = selectedThemeColor
+                themeColor = if (selectedThemeColor == DefaultThemeColor) BlazeThemeColor else selectedThemeColor
             }
         }
 
         LaunchedEffect(playerConnection, enableDynamicTheme, selectedThemeColor) {
             val playerConnection = playerConnection
             if (!enableDynamicTheme || playerConnection == null) {
-                themeColor = selectedThemeColor
+                themeColor = if (!enableDynamicTheme && selectedThemeColor == DefaultThemeColor) {
+                    BlazeThemeColor
+                } else {
+                    selectedThemeColor
+                }
                 return@LaunchedEffect
             }
 

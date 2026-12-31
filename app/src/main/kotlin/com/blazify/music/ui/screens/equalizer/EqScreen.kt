@@ -82,6 +82,7 @@ fun EqScreen(
     BackHandler(onBack = navigateBack)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val effects by viewModel.effects.collectAsStateWithLifecycle()
+    val activePcm by viewModel.activePcmFormat.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val currentSong by remember(playerConnection) {
@@ -92,16 +93,42 @@ fun EqScreen(
     }.collectAsStateWithLifecycle(null)
     var fidelityReport by remember { mutableStateOf<AudioFidelityEngine.Report?>(null) }
 
-    LaunchedEffect(currentSong?.song?.id, currentSong?.song?.localPath, currentFormat) {
+    LaunchedEffect(currentSong?.song?.id, currentSong?.song?.localPath, currentFormat, activePcm) {
         val song = currentSong?.song
         val localPath = song?.localPath
         fidelityReport = when {
             song != null && LocalMusic.isLocal(song.id) && !localPath.isNullOrBlank() ->
-                LosslessAudioInfo.inspect(context, Uri.parse(localPath))?.let(AudioFidelityEngine::fromLocal)
-                    ?: currentFormat?.let(AudioFidelityEngine::fromFormat)
-            currentFormat != null -> AudioFidelityEngine.fromFormat(currentFormat!!)
+                LosslessAudioInfo.inspect(context, Uri.parse(localPath))?.let {
+                    AudioFidelityEngine.fromLocal(it, activePcm)
+                } ?: currentFormat?.let { AudioFidelityEngine.fromFormat(it, activePcm) }
+            currentFormat != null -> AudioFidelityEngine.fromFormat(currentFormat!!, activePcm)
             else -> null
         }
+    }
+
+    val outputDeviceReport = remember(currentSong?.song?.id, activePcm) {
+        com.blazify.music.eq.AudioOutputEngine.inspectActiveOutput(context)
+    }
+    val signalPathReport = remember(fidelityReport, outputDeviceReport, state) {
+        AudioFidelityEngine.evaluateSignalPath(
+            source = fidelityReport,
+            device = outputDeviceReport,
+            outputMode = state.outputMode,
+            dspPrecision = state.dspPrecision,
+            targetSampleRateHz = state.targetSampleRateHz,
+            targetBitDepth = state.targetBitDepth,
+            usbBitPerfectBypass = state.usbBitPerfectBypass,
+            hiResFloatPref = state.hiResFloatPref,
+            eqEnabled = state.eqEnabled,
+            bandGains = state.bandGains,
+            preampDb = state.preamp,
+            toneBassDb = state.toneBassDb,
+            toneTrebleDb = state.toneTrebleDb,
+            stereoWidth = state.stereoWidth,
+            stereoBalance = state.stereoBalance,
+            crossfeedEnabled = state.crossfeedEnabled,
+            limiterEnabled = state.limiterEnabled,
+        )
     }
 
     var showError by remember { mutableStateOf<String?>(null) }
@@ -176,15 +203,25 @@ fun EqScreen(
                 AudioFidelityCard(
                     songTitle = currentSong?.song?.title,
                     report = fidelityReport,
+                    spReport = signalPathReport,
+                    activePcm = activePcm,
                     bandGains = state.bandGains,
                     preampDb = state.preamp,
                     eqEnabled = state.eqEnabled,
+                    toneBassDb = state.toneBassDb,
+                    toneTrebleDb = state.toneTrebleDb,
+                    limiterEnabled = state.limiterEnabled,
+                    crossfeedEnabled = state.crossfeedEnabled,
+                    dspPrecisionLabel = state.dspPrecision.label,
+                    outputModeLabel = state.outputMode.label,
                     bassBoost = effects.bassBoost,
                     virtualizer = effects.virtualizer,
                     reverbPreset = effects.reverbPreset,
                     onApplyClarity = viewModel::applyClarityProfile,
                     onBassKnobChange = viewModel::setBassKnob,
                     onTrebleKnobChange = viewModel::setTrebleKnob,
+                    onLimiterChange = viewModel::setLimiterEnabled,
+                    onCrossfeedChange = viewModel::setCrossfeedEnabled,
                     onBassBoostToggle = viewModel::setBassBoost,
                     onVirtualizerToggle = viewModel::setVirtualizer,
                     onReverbToggle = viewModel::setReverbPreset,
@@ -192,10 +229,18 @@ fun EqScreen(
                 EqEditor(
                     enabled = state.eqEnabled,
                     onEnabledChange = viewModel::setEqEnabled,
+                    bandCount = state.bandCount,
+                    onBandCountChange = viewModel::setBandCount,
                     bandGains = state.bandGains,
                     onBandGainChange = viewModel::setBandGain,
                     preamp = state.preamp,
                     onPreampChange = viewModel::setPreamp,
+                    toneBassDb = state.toneBassDb,
+                    toneTrebleDb = state.toneTrebleDb,
+                    stereoWidth = state.stereoWidth,
+                    onStereoWidthChange = viewModel::setStereoWidth,
+                    stereoBalance = state.stereoBalance,
+                    onStereoBalanceChange = viewModel::setStereoBalance,
                     presetId = state.presetId,
                     onPresetSelected = viewModel::selectPreset,
                     onReset = viewModel::resetBands,

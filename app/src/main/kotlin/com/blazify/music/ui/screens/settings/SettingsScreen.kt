@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.navigation.NavController
+import androidx.compose.ui.graphics.toArgb
 import com.blazify.music.BuildConfig
 import com.blazify.music.LocalChangelogState
 import com.blazify.music.LocalPlayerAwareWindowInsets
@@ -79,6 +80,9 @@ import com.blazify.music.constants.DynamicThemeKey
 import com.blazify.music.constants.InnerTubeCookieKey
 import com.blazify.music.constants.PureBlackKey
 import com.blazify.music.constants.PureBlackMiniPlayerKey
+import com.blazify.music.constants.SelectedThemeColorKey
+import com.blazify.music.ui.theme.BlazeThemeColor
+import com.blazify.music.ui.theme.DefaultThemeColor
 import com.blazify.music.ui.component.IconButton
 import com.blazify.music.ui.component.ReleaseNotesCard
 import com.blazify.music.utils.Updater
@@ -135,6 +139,15 @@ fun SettingsScreen(
     val isLoggedIn = remember(innerTubeCookie) { "SAPISID" in parseCookieString(innerTubeCookie) }
     val (darkMode, onDarkModeChange) = rememberEnumPreference(DarkModeKey, DarkMode.AUTO)
     val (dynamicTheme, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, true)
+    val (selectedThemeColorInt, onSelectedThemeColorChange) = rememberPreference(SelectedThemeColorKey, BlazeThemeColor.toArgb())
+    val handleDynamicThemeToggle: (Boolean) -> Unit = { enabled ->
+        onDynamicThemeChange(enabled)
+        if (enabled) {
+            onSelectedThemeColorChange(DefaultThemeColor.toArgb())
+        } else if (selectedThemeColorInt == DefaultThemeColor.toArgb()) {
+            onSelectedThemeColorChange(BlazeThemeColor.toArgb())
+        }
+    }
     val (pureBlack, setPureBlack) = rememberPreference(PureBlackKey, true)
     val (_, setPureBlackMiniPlayer) = rememberPreference(PureBlackMiniPlayerKey, false)
     // Look & Feel turns pure black on for the mini player as well. The chip used to
@@ -247,7 +260,7 @@ fun SettingsScreen(
                 darkMode = darkMode,
                 onDarkModeChange = onDarkModeChange,
                 dynamicTheme = dynamicTheme,
-                onDynamicThemeChange = onDynamicThemeChange,
+                onDynamicThemeChange = handleDynamicThemeToggle,
                 pureBlack = pureBlack,
                 onPureBlackChange = onPureBlackChange,
             )

@@ -3,6 +3,7 @@ package com.blazify.music.discord
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -180,5 +181,48 @@ class DiscordPresenceTest {
             "https://open.spotify.com/track/0JmiBCpWc1IAc0et7Xm7FL",
             first.getJSONObject("assets").getString("large_url"),
         )
+    }
+
+    @Test
+    fun spotifyButtonUrl_handlesMissingSpotifyIdAndWrongSongIdInAdvancedMode() {
+        val song = com.blazify.music.db.entities.Song(
+            song = com.blazify.music.db.entities.SongEntity(
+                id = "dQw4w9WgXcQ",
+                title = "Never Gonna Give You Up",
+            ),
+            artists = emptyList(),
+        )
+        val built = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "Rick Astley",
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "Never Gonna Give You Up",
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = true,
+            btn1Url = "https://open.spotify.com/track/{song.id}",
+            listenPlatform = "spotify",
+        )
+        assertEquals("Listen on Spotify", built.button1Label)
+        assertTrue(built.button1Url!!.startsWith("https://open.spotify.com/search/"))
+
+        val linked = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "Rick Astley",
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "Never Gonna Give You Up",
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = true,
+            btn1Url = "{spotify.url}",
+            spotifyId = "4PTG3Z6ehGkBFwjybzWkR8",
+            spotifyName = "Never Gonna Give You Up",
+            useSpotifyMeta = true,
+            listenPlatform = "spotify",
+        )
+        assertEquals("Listen on Spotify", linked.button1Label)
+        assertEquals("https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8", linked.button1Url)
     }
 }

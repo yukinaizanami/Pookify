@@ -7,6 +7,9 @@ import androidx.media3.common.util.UnstableApi
 import com.blazify.music.eq.audio.CustomEqualizerAudioProcessor
 import com.blazify.music.eq.data.ParametricEQ
 import com.blazify.music.eq.data.SavedEQProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,6 +25,9 @@ class EqualizerService @Inject constructor() {
     private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()
     private var pendingProfile: SavedEQProfile? = null
     private var shouldDisable: Boolean = false
+    private var currentDspSettings = CustomEqualizerAudioProcessor.DspSettings()
+    private val _activePcmFormat = MutableStateFlow<CustomEqualizerAudioProcessor.ActivePcmFormat?>(null)
+    val activePcmFormat: StateFlow<CustomEqualizerAudioProcessor.ActivePcmFormat?> = _activePcmFormat.asStateFlow()
 
     companion object {
         private const val TAG = "EqualizerService"
@@ -34,6 +40,8 @@ class EqualizerService @Inject constructor() {
     @OptIn(UnstableApi::class)
     fun addAudioProcessor(processor: CustomEqualizerAudioProcessor) {
         audioProcessors.add(processor)
+        processor.onFormatConfigured = { fmt -> _activePcmFormat.value = fmt }
+        processor.applyDspSettings(currentDspSettings)
         Timber.tag(TAG).d("Audio processor added. Total: ${audioProcessors.size}")
 
         // Apply pending profile if one was set before processor was available
@@ -92,6 +100,14 @@ class EqualizerService @Inject constructor() {
             bands = profile.bands
         )
         processor.applyProfile(parametricEQ)
+    }
+
+    @OptIn(UnstableApi::class)
+    fun updateDspSettings(settings: CustomEqualizerAudioProcessor.DspSettings) {
+        currentDspSettings = settings
+        audioProcessors.forEach { processor ->
+            runCatching { processor.applyDspSettings(settings) }
+        }
     }
 
     /**
