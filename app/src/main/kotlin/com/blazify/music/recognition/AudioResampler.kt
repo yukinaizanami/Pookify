@@ -111,6 +111,39 @@ object AudioResampler {
         return out
     }
 
+    /**
+     * Applies a 1st-order band-pass filter (~200 Hz .. ~5.5 kHz) to 16 kHz mono PCM
+     * to strip room rumble and high-frequency hiss for noisy/speaker captures.
+     */
+    fun applyMusicBandPass16k(pcm16kLe: ByteArray): ByteArray {
+        val samples = pcm16kLe.size / 2
+        if (samples < 2) return pcm16kLe
+
+        // High-pass ~200 Hz at 16 kHz: alpha_hp = RC / (RC + dt) ~ 0.927
+        val alphaHp = 0.927
+        // Low-pass ~5500 Hz at 16 kHz: alpha_lp = dt / (RC + dt) ~ 0.683
+        val alphaLp = 0.683
+
+        val out = ByteArray(samples * 2)
+        var prevIn = 0.0
+        var prevHp = 0.0
+        var prevLp = 0.0
+
+        for (i in 0 until samples) {
+            val idx = i * 2
+            val x = ((pcm16kLe[idx].toInt() and 0xFF) or (pcm16kLe[idx + 1].toInt() shl 8)).toShort().toDouble()
+            val hp = alphaHp * (prevHp + x - prevIn)
+            prevIn = x
+            prevHp = hp
+            val lp = prevLp + alphaLp * (hp - prevLp)
+            prevLp = lp
+            val clamped = lp.toInt().coerceIn(-32768, 32767)
+            out[idx] = (clamped and 0xFF).toByte()
+            out[idx + 1] = ((clamped ushr 8) and 0xFF).toByte()
+        }
+        return out
+    }
+
     suspend fun resample(
         decodedAudio: DecodedAudio,
         outputSampleRate: Int

@@ -1,9 +1,9 @@
 /**
  * Music Recognition Feature
- * 
+ *
  * This feature is based on the original MusicRecognizer project by Aleksey Saenko.
  * Original project: https://github.com/aleksey-saenko/MusicRecognizer
- * 
+ *
  * Special thanks to Aleksey Saenko for the music recognition implementation.
  */
 
@@ -13,12 +13,18 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.projection.MediaProjection
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.blazify.music.utils.SpotifyTrackCache
 import com.blazify.shazamkit.Shazam
+import com.blazify.shazamkit.models.RecognitionMode
 import com.blazify.shazamkit.models.RecognitionResult
 import com.blazify.shazamkit.models.RecognitionStatus
 import kotlinx.coroutines.Deferred
@@ -34,11 +40,11 @@ import timber.log.Timber
 import java.io.ByteArrayOutputStream
 
 /**
- * Smart progressive music recognition service:
- * - Captures continuous PCM audio in one uninterrupted pass
- * - Uses UNPROCESSED audio source on Android 7+ when supported to avoid voice AGC distortion
- * - Fires progressive early-exit recognition probes at ~4.2s and ~8.0s while recording continues,
- *   returning in ~4.5-5s on clear tracks and falling back to full 12s capture in noisy environments
+ * Smart progressive music & rhythm recognition service:
+ * - Supports both External microphone capture and Internal ("In this device") playback capture (Android 10+)
+ * - Supports Music (Shazam acoustic fingerprint), Rhythm (tempo/beat analysis + smart search), or Both
+ * - Fires progressive early-exit probes at ~4.5s and ~8.5s while recording continues, falling back
+ *   to full 12s capture + band-pass noise-filtered retry in Both/Rhythm modes
  */
 object MusicRecognitionService {
 
@@ -46,8 +52,8 @@ object MusicRecognitionService {
     private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
     private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
     private const val MAX_RECORDING_MS = 12_000L
-    private const val STAGE_1_MS = 4_200L
-    private const val STAGE_2_MS = 8_000L
+    private const val STAGE_1_MS = 4_500L
+    private const val STAGE_2_MS = 8_500L
     private const val SILENCE_PEAK_THRESHOLD = 20
     private const val TAG = "MusicRecognitionService"
 
@@ -64,26 +70,90 @@ object MusicRecognitionService {
     }
 
     @SuppressLint("MissingPermission")
-    suspend fun recognize(context: Context): RecognitionStatus = withContext(Dispatchers.IO) {
+    suspend fun recognize(
+        context: Context,
+        mode: RecognitionMode = RecognitionMode.BOTH,
+    ): RecognitionStatus = withContext(Dispatchers.IO) {
         if (!hasRecordPermission(context)) {
             Timber.tag(TAG).w("Microphone permission not granted, aborting recognition")
             return@withContext RecognitionStatus.Error("Microphone permission not granted")
         }
 
-        _recognitionStatus.value = RecognitionStatus.Listening
-        Timber.tag(TAG).d("Starting smart progressive music recognition")
+        val minBuf = AudioRecord.getMinBufferSize(RECORDING_SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
+        val bufferSize = (if (minBuf > 0) minBuf * 2 else 8192).coerceAtLeast(8192)
+        val audioRecord = createBestAudioRecord(bufferSize)
+        if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+            runCatching { audioRecord.release() }
+            Timber.tag(TAG).e("AudioRecord failed to initialize (state=%d)", audioRecord.state)
+            _recognitionStatus.value = RecognitionStatus.Error("Microphone failed to initialize")
+            return@withContext _recognitionStatus.value
+        }
+
+        runCaptureAndRecognize(context, audioRecord, bufferSize, mode)
+    }
+
+    @SuppressLint("MissingPermission")
+    @RequiresApi(Build.VERSION_CODES.Q)
+    suspend fun recognizeDeviceAudio(
+        context: Context,
+        mediaProjection: MediaProjection,
+        mode: RecognitionMode = RecognitionMode.BOTH,
+    ): RecognitionStatus = withContext(Dispatchers.IO) {
+        if (!hasRecordPermission(context)) {
+            runCatching { mediaProjection.stop() }
+            return@withContext RecognitionStatus.Error("Audio permission is required for device capture")
+        }
+
+        val minBuf = AudioRecord.getMinBufferSize(RECORDING_SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
+        val bufferSize = (if (minBuf > 0) minBuf * 2 else 8192).coerceAtLeast(8192)
+
+        val audioRecord = runCatching {
+            val config = AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                .build()
+            val format = AudioFormat.Builder()
+                .setEncoding(AUDIO_FORMAT)
+                .setSampleRate(RECORDING_SAMPLE_RATE)
+                .setChannelMask(CHANNEL_CONFIG)
+                .build()
+            AudioRecord.Builder()
+                .setAudioPlaybackCaptureConfig(config)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferSize)
+                .build()
+        }.getOrElse { err ->
+            runCatching { mediaProjection.stop() }
+            Timber.tag(TAG).e(err, "Failed to create internal audio capture")
+            _recognitionStatus.value = RecognitionStatus.Error("Couldn't start device audio capture: ${err.message}")
+            return@withContext _recognitionStatus.value
+        }
+
+        if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+            runCatching { audioRecord.release() }
+            runCatching { mediaProjection.stop() }
+            _recognitionStatus.value = RecognitionStatus.Error("Device audio capture failed to initialize")
+            return@withContext _recognitionStatus.value
+        }
 
         try {
-            val minBuf = AudioRecord.getMinBufferSize(RECORDING_SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
-            val bufferSize = (if (minBuf > 0) minBuf * 2 else 8192).coerceAtLeast(8192)
-            val audioRecord = createBestAudioRecord(bufferSize)
-            if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                runCatching { audioRecord.release() }
-                Timber.tag(TAG).e("AudioRecord failed to initialize (state=%d)", audioRecord.state)
-                _recognitionStatus.value = RecognitionStatus.Error("Microphone failed to initialize")
-                return@withContext _recognitionStatus.value
-            }
+            runCaptureAndRecognize(context, audioRecord, bufferSize, mode)
+        } finally {
+            runCatching { mediaProjection.stop() }
+        }
+    }
 
+    private suspend fun runCaptureAndRecognize(
+        context: Context,
+        audioRecord: AudioRecord,
+        bufferSize: Int,
+        mode: RecognitionMode,
+    ): RecognitionStatus = withContext(Dispatchers.IO) {
+        _recognitionStatus.value = RecognitionStatus.Listening
+        Timber.tag(TAG).d("Starting smart progressive recognition (mode=%s)", mode)
+
+        try {
             val captured = ByteArrayOutputStream(RECORDING_SAMPLE_RATE * 2 * 12)
             val chunk = ByteArray(bufferSize)
             var earlyResult: RecognitionResult? = null
@@ -109,17 +179,12 @@ object MusicRecognitionService {
                             if (captured.size() == 0) break
                         }
 
-                        // Poll active early probe without blocking recording
                         val probe = activeProbe
                         if (probe != null && probe.isCompleted) {
                             activeProbe = null
                             probe.await().fold(
-                                onSuccess = { hit ->
-                                    earlyResult = hit
-                                },
-                                onFailure = { err ->
-                                    lastFailure = err
-                                },
+                                onSuccess = { earlyResult = it },
+                                onFailure = { lastFailure = it },
                             )
                             if (earlyResult != null) break
                         }
@@ -130,14 +195,14 @@ object MusicRecognitionService {
                                 val snapshot = captured.toByteArray()
                                 val (_, peak) = AudioResampler.computeRmsAndPeak(snapshot)
                                 if (peak >= SILENCE_PEAK_THRESHOLD) {
-                                    activeProbe = async(Dispatchers.Default) { querySnapshot(snapshot) }
+                                    activeProbe = async(Dispatchers.Default) { querySnapshot(snapshot, bandPass = false) }
                                 }
                             } else if (!stage2Sent && elapsed >= STAGE_2_MS) {
                                 stage2Sent = true
                                 val snapshot = captured.toByteArray()
                                 val (_, peak) = AudioResampler.computeRmsAndPeak(snapshot)
                                 if (peak >= SILENCE_PEAK_THRESHOLD) {
-                                    activeProbe = async(Dispatchers.Default) { querySnapshot(snapshot) }
+                                    activeProbe = async(Dispatchers.Default) { querySnapshot(snapshot, bandPass = false) }
                                 }
                             }
                         }
@@ -147,7 +212,6 @@ object MusicRecognitionService {
                     runCatching { audioRecord.release() }
                 }
 
-                // Wait for any in-flight Stage 1/2 probe before sending a Stage 3 full sample
                 if (earlyResult == null && activeProbe != null) {
                     _recognitionStatus.value = RecognitionStatus.Processing
                     activeProbe!!.await().fold(
@@ -156,17 +220,25 @@ object MusicRecognitionService {
                     )
                 }
 
+                val fullPcm = captured.toByteArray()
                 if (earlyResult == null && isActive) {
-                    val fullPcm = captured.toByteArray()
                     val (_, fullPeak) = AudioResampler.computeRmsAndPeak(fullPcm)
                     if (fullPeak < SILENCE_PEAK_THRESHOLD) {
                         _recognitionStatus.value = RecognitionStatus.NoMatch(
-                            "No sound detected. Move closer to the music and try again.",
+                            "No sound detected. Move closer to the audio or check volume and try again.",
                         )
                         return@coroutineScope
                     }
                     _recognitionStatus.value = RecognitionStatus.Processing
-                    querySnapshot(fullPcm).fold(
+                    querySnapshot(fullPcm, bandPass = false).fold(
+                        onSuccess = { earlyResult = it },
+                        onFailure = { lastFailure = it },
+                    )
+                }
+
+                // Smart fallback: in BOTH or RHYTHM mode, retry with band-pass noise filtering (200Hz-5.5kHz)
+                if (earlyResult == null && isActive && mode != RecognitionMode.MUSIC) {
+                    querySnapshot(fullPcm, bandPass = true).fold(
                         onSuccess = { earlyResult = it },
                         onFailure = { lastFailure = it },
                     )
@@ -178,11 +250,31 @@ object MusicRecognitionService {
                     cacheRecognizedSpotifyMetadata(context, winner)
                     _recognitionStatus.value = RecognitionStatus.Success(winner)
                 } else {
-                    val msg = lastFailure?.message ?: "Unknown error"
-                    _recognitionStatus.value = if (msg.contains("No match", ignoreCase = true)) {
-                        RecognitionStatus.NoMatch("No matches found. Try again with clearer audio.")
+                    val rhythm = if (mode != RecognitionMode.MUSIC) {
+                        val pcm16k = AudioResampler.resampleAndCondition16kMono(
+                            rawPcm16Le = fullPcm,
+                            inputSampleRateHz = RECORDING_SAMPLE_RATE,
+                            outputSampleRateHz = VibraSignature.REQUIRED_SAMPLE_RATE,
+                        )
+                        RhythmAnalyzer.analyze(pcm16k)
                     } else {
-                        RecognitionStatus.Error(msg)
+                        null
+                    }
+
+                    if (rhythm != null) {
+                        Timber.tag(TAG).i("Rhythm detected: %d BPM (%s)", rhythm.bpm, rhythm.energyLabel)
+                        _recognitionStatus.value = RecognitionStatus.RhythmDetected(
+                            bpm = rhythm.bpm,
+                            energyLabel = rhythm.energyLabel,
+                            suggestedQuery = rhythm.suggestedQuery,
+                        )
+                    } else {
+                        val msg = lastFailure?.message ?: "Unknown error"
+                        _recognitionStatus.value = if (msg.contains("No match", ignoreCase = true)) {
+                            RecognitionStatus.NoMatch("No matches found. Try again with clearer audio.")
+                        } else {
+                            RecognitionStatus.Error(msg)
+                        }
                     }
                 }
             }
@@ -195,14 +287,20 @@ object MusicRecognitionService {
         }
     }
 
-    private suspend fun querySnapshot(rawPcm44k: ByteArray): Result<RecognitionResult> {
-        val pcm16k = AudioResampler.resampleAndCondition16kMono(
+    private suspend fun querySnapshot(
+        rawPcm44k: ByteArray,
+        bandPass: Boolean,
+    ): Result<RecognitionResult> {
+        var pcm16k = AudioResampler.resampleAndCondition16kMono(
             rawPcm16Le = rawPcm44k,
             inputSampleRateHz = RECORDING_SAMPLE_RATE,
             outputSampleRateHz = VibraSignature.REQUIRED_SAMPLE_RATE,
         )
         if (pcm16k.size < 2) {
             return Result.failure(IllegalStateException("Insufficient audio"))
+        }
+        if (bandPass) {
+            pcm16k = AudioResampler.applyMusicBandPass16k(pcm16k)
         }
         val signature = VibraSignature.fromI16(pcm16k)
         val durationMs = (pcm16k.size / 2) * 1000L / VibraSignature.REQUIRED_SAMPLE_RATE

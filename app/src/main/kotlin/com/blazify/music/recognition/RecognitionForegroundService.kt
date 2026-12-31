@@ -1,13 +1,16 @@
 package com.blazify.music.recognition
 
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 import timber.log.Timber
@@ -16,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.blazify.music.MainActivity
 import com.blazify.music.R
 import com.blazify.music.utils.SecureHttp
+import com.blazify.shazamkit.models.RecognitionMode
 import com.blazify.shazamkit.models.RecognitionResult
 import com.blazify.shazamkit.models.RecognitionStatus
 import kotlinx.coroutines.CoroutineScope
@@ -46,9 +50,20 @@ class RecognitionForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Timber.tag(TAG).d("onStartCommand: flags=%d, startId=%d", flags, startId)
-        if (!startInForeground()) return START_NOT_STICKY
-        startRecognitionIfNeeded()
+        Timber.tag(TAG).d("onStartCommand: action=%s, flags=%d, startId=%d", intent?.action, flags, startId)
+        val isDeviceCapture = intent?.action == ACTION_START_DEVICE_CAPTURE
+        if (!startInForeground(isDeviceCapture)) return START_NOT_STICKY
+        if (isDeviceCapture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resultCode = intent?.getIntExtra(EXTRA_PROJECTION_RESULT_CODE, Activity.RESULT_CANCELED)
+                ?: Activity.RESULT_CANCELED
+            @Suppress("DEPRECATION")
+            val projectionData = intent?.getParcelableExtra<Intent>(EXTRA_PROJECTION_DATA)
+            val modeName = intent?.getStringExtra(EXTRA_RECOGNITION_MODE)
+            val mode = RecognitionMode.entries.firstOrNull { it.name == modeName } ?: RecognitionMode.BOTH
+            startDeviceRecognition(resultCode, projectionData, mode)
+        } else {
+            startRecognitionIfNeeded()
+        }
         return START_NOT_STICKY
     }
 
@@ -63,7 +78,7 @@ class RecognitionForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun startInForeground(): Boolean {
+    private fun startInForeground(mediaProjection: Boolean = false): Boolean {
         val notification =
             buildNotification(
                 title = getString(R.string.recognize_music),
@@ -77,10 +92,15 @@ class RecognitionForegroundService : Service() {
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val serviceType = if (mediaProjection) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
                 startForeground(
                     NOTIFICATION_ID,
                     notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+                    serviceType,
                 )
             } else {
                 startForeground(NOTIFICATION_ID, notification)
@@ -127,6 +147,52 @@ class RecognitionForegroundService : Service() {
         recognitionJob =
             serviceScope.launch {
                 val result = MusicRecognitionService.recognize(this@RecognitionForegroundService)
+                if (result is RecognitionStatus.Error &&
+                    MusicRecognitionService.recognitionStatus.value !is RecognitionStatus.Error
+                ) {
+                    renderStatus(result)
+                }
+            }
+    }
+
+    private fun startDeviceRecognition(
+        resultCode: Int,
+        projectionData: Intent?,
+        mode: RecognitionMode,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || projectionData == null || resultCode != Activity.RESULT_OK) {
+            stopSelf()
+            return
+        }
+        if (recognitionJob?.isActive == true) return
+        keepNotificationOnStop = false
+        terminalStateHandled = false
+        MusicRecognitionService.reset()
+
+        statusJob?.cancel()
+        statusJob =
+            serviceScope.launch {
+                MusicRecognitionService.recognitionStatus.collect { status ->
+                    when (status) {
+                        is RecognitionStatus.Ready -> Unit
+                        else -> renderStatus(status)
+                    }
+                }
+            }
+
+        recognitionJob =
+            serviceScope.launch {
+                val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                val projection = mgr.getMediaProjection(resultCode, projectionData)
+                if (projection == null) {
+                    renderStatus(RecognitionStatus.Error("Device audio capture permission was denied"))
+                    return@launch
+                }
+                val result = MusicRecognitionService.recognizeDeviceAudio(
+                    context = this@RecognitionForegroundService,
+                    mediaProjection = projection,
+                    mode = mode,
+                )
                 if (result is RecognitionStatus.Error &&
                     MusicRecognitionService.recognitionStatus.value !is RecognitionStatus.Error
                 ) {
@@ -191,6 +257,22 @@ class RecognitionForegroundService : Service() {
                 updateNotification(
                     title = getString(R.string.recognize_music),
                     contentText = getString(R.string.recognition_notification_failed),
+                    isTerminal = true,
+                    contentIntent = null,
+                    largeIcon = null,
+                    actionIntent = null,
+                    actionTitle = null,
+                )
+                finishWithPersistentResult()
+            }
+
+            is RecognitionStatus.RhythmDetected -> {
+                if (terminalStateHandled) return
+                terminalStateHandled = true
+                Timber.tag(TAG).i("Status: Rhythm detected — %d BPM", status.bpm)
+                updateNotification(
+                    title = getString(R.string.recognize_music),
+                    contentText = "${status.bpm} BPM • ${status.energyLabel}",
                     isTerminal = true,
                     contentIntent = null,
                     largeIcon = null,
@@ -351,6 +433,10 @@ class RecognitionForegroundService : Service() {
     }
 
     companion object {
+        const val ACTION_START_DEVICE_CAPTURE = "com.blazify.music.action.START_DEVICE_AUDIO_RECOGNITION"
+        const val EXTRA_PROJECTION_RESULT_CODE = "projection_result_code"
+        const val EXTRA_PROJECTION_DATA = "projection_data"
+        const val EXTRA_RECOGNITION_MODE = "recognition_mode"
         const val EXTRA_RECOGNITION_TRACK_ID = "recognition_track_id"
         const val EXTRA_RECOGNITION_TITLE = "recognition_title"
         const val EXTRA_RECOGNITION_ARTIST = "recognition_artist"

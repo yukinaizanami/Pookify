@@ -7,7 +7,12 @@
 package com.blazify.music.ui.screens.recognition
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -53,6 +58,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -86,9 +94,14 @@ import coil3.compose.AsyncImage
 import com.blazify.music.LocalDatabase
 import com.blazify.music.R
 import com.blazify.music.db.entities.RecognitionHistory
+import com.blazify.music.recognition.MusicRecognitionService
+import com.blazify.music.recognition.RecognitionForegroundService
 import com.blazify.music.ui.component.IconButton
 import com.blazify.music.ui.utils.backToMain
+import com.blazify.music.utils.SearchRoutes
+import com.blazify.shazamkit.models.RecognitionMode
 import com.blazify.shazamkit.models.RecognitionResult
+import com.blazify.shazamkit.models.RecognitionSource
 import com.blazify.shazamkit.models.RecognitionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -128,11 +141,50 @@ fun RecognitionScreen(
     val recognitionStatus by com.blazify.music.recognition.MusicRecognitionService.recognitionStatus
         .collectAsStateWithLifecycle()
 
+    var selectedSource by remember { mutableStateOf(RecognitionSource.EXTERNAL) }
+    var selectedMode by remember { mutableStateOf(RecognitionMode.BOTH) }
+
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED,
         )
+    }
+
+    val mediaProjectionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult(),
+        ) { result ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                result.resultCode == Activity.RESULT_OK &&
+                result.data != null
+            ) {
+                val serviceIntent = Intent(context, RecognitionForegroundService::class.java).apply {
+                    action = RecognitionForegroundService.ACTION_START_DEVICE_CAPTURE
+                    putExtra(RecognitionForegroundService.EXTRA_PROJECTION_RESULT_CODE, result.resultCode)
+                    putExtra(RecognitionForegroundService.EXTRA_PROJECTION_DATA, result.data)
+                    putExtra(RecognitionForegroundService.EXTRA_RECOGNITION_MODE, selectedMode.name)
+                }
+                ContextCompat.startForegroundService(context, serviceIntent)
+            }
+        }
+
+    fun launchRecognitionNow() {
+        if (selectedSource == RecognitionSource.DEVICE) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                mediaProjectionLauncher.launch(mgr.createScreenCaptureIntent())
+            } else {
+                selectedSource = RecognitionSource.EXTERNAL
+                coroutineScope.launch {
+                    MusicRecognitionService.recognize(context, selectedMode)
+                }
+            }
+        } else {
+            coroutineScope.launch {
+                MusicRecognitionService.recognize(context, selectedMode)
+            }
+        }
     }
 
     val permissionLauncher =
@@ -141,19 +193,13 @@ fun RecognitionScreen(
         ) { isGranted ->
             hasPermission = isGranted
             if (isGranted) {
-                coroutineScope.launch {
-                    com.blazify.music.recognition.MusicRecognitionService
-                        .recognize(context)
-                }
+                launchRecognitionNow()
             }
         }
 
     fun startRecognition() {
         if (hasPermission) {
-            coroutineScope.launch {
-                com.blazify.music.recognition.MusicRecognitionService
-                    .recognize(context)
-            }
+            launchRecognitionNow()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -267,7 +313,13 @@ fun RecognitionScreen(
             ) { status ->
                 when (status) {
                     is RecognitionStatus.Ready -> {
-                        ReadyState(onStartRecognition = ::startRecognition)
+                        ReadyState(
+                            selectedSource = selectedSource,
+                            onSelectSource = { selectedSource = it },
+                            selectedMode = selectedMode,
+                            onSelectMode = { selectedMode = it },
+                            onStartRecognition = ::startRecognition,
+                        )
                     }
 
                     is RecognitionStatus.Listening -> {
@@ -298,6 +350,18 @@ fun RecognitionScreen(
                         )
                     }
 
+                    is RecognitionStatus.RhythmDetected -> {
+                        RhythmDetectedState(
+                            bpm = status.bpm,
+                            energyLabel = status.energyLabel,
+                            onSmartSearch = {
+                                resetToReady()
+                                navController.navigate(SearchRoutes.resultRoute(status.suggestedQuery))
+                            },
+                            onTryAgain = ::startRecognition,
+                        )
+                    }
+
                     is RecognitionStatus.NoMatch -> {
                         NoMatchState(
                             onTryAgain = {
@@ -321,11 +385,17 @@ fun RecognitionScreen(
 }
 
 @Composable
-private fun ReadyState(onStartRecognition: () -> Unit) {
+private fun ReadyState(
+    selectedSource: RecognitionSource,
+    onSelectSource: (RecognitionSource) -> Unit,
+    selectedMode: RecognitionMode,
+    onSelectMode: (RecognitionMode) -> Unit,
+    onStartRecognition: () -> Unit,
+) {
     val recognizeLabel = stringResource(R.string.recognize_music)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(
             modifier =
@@ -368,6 +438,53 @@ private fun ReadyState(onStartRecognition: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Audio source",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val sources = listOf(
+                    RecognitionSource.DEVICE to "In this device",
+                    RecognitionSource.EXTERNAL to "External",
+                )
+                sources.forEachIndexed { index, (source, label) ->
+                    SegmentedButton(
+                        selected = selectedSource == source,
+                        onClick = { onSelectSource(source) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = sources.size),
+                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
+
+            Text(
+                text = "Recognize as",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val modes = listOf(
+                    RecognitionMode.MUSIC to "Music",
+                    RecognitionMode.RHYTHM to "Rhythm",
+                    RecognitionMode.BOTH to "Both",
+                )
+                modes.forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        selected = selectedMode == mode,
+                        onClick = { onSelectMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -680,6 +797,77 @@ private fun ErrorState(
         )
 
         Button(onClick = onTryAgain) {
+            Icon(
+                painter = painterResource(R.drawable.refresh),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.try_again))
+        }
+    }
+}
+
+
+@Composable
+private fun RhythmDetectedState(
+    bpm: Int,
+    energyLabel: String,
+    onSmartSearch: () -> Unit,
+    onTryAgain: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(110.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.sound_wave),
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+
+        Text(
+            text = "~$bpm BPM • $energyLabel",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+
+        Text(
+            text = "No exact studio fingerprint matched, but we detected the rhythm and tempo. Search Pookify using this beat profile or try listening again.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        Button(
+            onClick = onSmartSearch,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.search),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Smart Search in Pookify")
+        }
+
+        FilledTonalButton(
+            onClick = onTryAgain,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.refresh),
                 contentDescription = null,

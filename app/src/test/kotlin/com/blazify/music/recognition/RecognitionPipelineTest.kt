@@ -50,4 +50,26 @@ class RecognitionPipelineTest {
         assertTrue(sig1.startsWith("data:audio/vnd.shazam.sig;base64,"))
         assertEquals(sig1, sig2)
     }
+
+    @Test
+    fun bandPassAndRhythmAnalyzer_detects120BpmPulse() {
+        val sampleRate = 16_000
+        val seconds = 4
+        val total = sampleRate * seconds
+        val buf = ByteBuffer.allocate(total * 2).order(ByteOrder.LITTLE_ENDIAN)
+        // 120 BPM = 2 beats/sec = beat every 8000 samples
+        for (i in 0 until total) {
+            val phaseInBeat = i % 8000
+            val env = if (phaseInBeat < 1200) 1.0 else 0.05
+            val s = (16_000.0 * env * sin(2.0 * PI * 440.0 * i / sampleRate)).toInt().toShort()
+            buf.putShort(s)
+        }
+        val pcm16k = buf.array()
+        val filtered = AudioResampler.applyMusicBandPass16k(pcm16k)
+        assertEquals(pcm16k.size, filtered.size)
+
+        val rhythm = RhythmAnalyzer.analyze(filtered)
+        assertTrue("Expected rhythm profile", rhythm != null)
+        assertTrue("Expected ~120 BPM, got ${rhythm?.bpm}", rhythm!!.bpm in 112..128)
+    }
 }

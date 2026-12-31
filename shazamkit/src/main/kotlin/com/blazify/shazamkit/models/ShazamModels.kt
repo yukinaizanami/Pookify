@@ -307,11 +307,35 @@ data class RecognitionResult(
     val youtubeVideoId: String? = null
 )
 
+enum class RecognitionSource {
+    /** Capture internal audio playing inside this device (Android 10+ MediaProjection). */
+    DEVICE,
+
+    /** Capture external audio outside this device via the microphone. */
+    EXTERNAL,
+}
+
+enum class RecognitionMode {
+    /** Acoustic song/track fingerprinting. */
+    MUSIC,
+
+    /** Beat, humming, and rhythm/tempo analysis + smart search. */
+    RHYTHM,
+
+    /** Combines acoustic music fingerprinting with noise-filtered fallback and rhythm analysis. */
+    BOTH,
+}
+
 sealed class RecognitionStatus {
     data object Ready : RecognitionStatus()
     data object Listening : RecognitionStatus()
     data object Processing : RecognitionStatus()
     data class Success(val result: RecognitionResult) : RecognitionStatus()
+    data class RhythmDetected(
+        val bpm: Int,
+        val energyLabel: String,
+        val suggestedQuery: String,
+    ) : RecognitionStatus()
     data class NoMatch(val message: String = "No matches found") : RecognitionStatus()
     data class Error(val message: String) : RecognitionStatus()
 }
