@@ -228,6 +228,8 @@ import com.blazify.music.ui.component.WavySlider
 import com.blazify.music.ui.component.rememberBottomSheetState
 import com.blazify.music.ui.menu.PlayerMenu
 import com.blazify.music.ui.screens.settings.DarkMode
+import androidx.compose.ui.graphics.lerp
+import com.blazify.music.constants.DynamicThemeKey
 import com.blazify.music.ui.theme.BlazeThemeColor
 import com.blazify.music.ui.theme.PlayerColorExtractor
 import com.blazify.music.ui.theme.PlayerSliderColors
@@ -529,6 +531,7 @@ fun BottomSheetPlayer(
     // Track when we last manually set position to avoid Cast overwriting it
     var lastManualSeekTime by remember { mutableLongStateOf(0L) }
 
+    val dynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
     var gradientColors by remember {
         mutableStateOf<List<Color>>(emptyList())
     }
@@ -541,8 +544,8 @@ fun BottomSheetPlayer(
     val defaultGradientColors = listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant)
     val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
 
-    LaunchedEffect(mediaMetadata?.id, playerBackground) {
-        if (playerBackground == PlayerBackgroundStyle.GRADIENT) {
+    LaunchedEffect(mediaMetadata?.id, playerBackground, dynamicTheme) {
+        if (dynamicTheme && playerBackground == PlayerBackgroundStyle.GRADIENT) {
             val currentMetadata = mediaMetadata
             if (currentMetadata != null && currentMetadata.thumbnailUrl != null) {
                 val cachedColors = gradientColorsCache[currentMetadata.id]
@@ -950,8 +953,13 @@ fun BottomSheetPlayer(
                     }
 
                     PlayerBackgroundStyle.GRADIENT -> {
+                        val manualGradient = listOf(
+                            lerp(MaterialTheme.colorScheme.primary, Color.Black, 0.35f),
+                            lerp(MaterialTheme.colorScheme.primaryContainer, Color.Black, 0.65f),
+                            Color.Black,
+                        )
                         AnimatedContent(
-                            targetState = gradientColors,
+                            targetState = if (dynamicTheme) gradientColors else manualGradient,
                             transitionSpec = {
                                 fadeIn(tween(800)).togetherWith(fadeOut(tween(800)))
                             },

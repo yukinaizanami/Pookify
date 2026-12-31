@@ -3,7 +3,7 @@
     "tagName": "v0.0.16",
     "versionName": "0.0.16",
     "releaseDate": "2026-12-31T13:15:00Z",
-    "description": "## Highlights\n- **Play on Pookify (Discord Rich Presence + Smart GitHub Redirect):** Clicking **Play on Pookify** in Discord opens `https://yukinaizanami.github.io/pookify/play.html` — automatically launching the exact song in Pookify (via `pookify://play` or App Links), and redirecting users without Pookify straight to GitHub (`github.com/yukinaizanami/Pookify`).\n- **First-Install-Only GitHub Rating Prompt:** Asks once for a GitHub star on first install only and never repeats on later launches or updates."
+    "description": "## Highlights\n- **Play on Pookify (Discord Rich Presence + Smart GitHub Redirect):** Clicking **Play on Pookify** in Discord opens `https://yukinaizanami.github.io/pookify/play.html` — automatically launching the exact song in Pookify (via `pookify://play` or App Links), and redirecting users without Pookify straight to GitHub (`github.com/yukinaizanami/Pookify`).\n- **First-Install-Only GitHub Rating Prompt:** Asks once for a GitHub star on first install only and never repeats on later launches or updates.\n- **Locked Manual Theme Fix:** Manual palette/#HEX theme now locks across Home cards, Mini Player, Full Player, and Menus without being overridden by song cover colors.\n- **Wrapped 2026 Preview Audio Fix:** Uses `DownloadUtil.songReader()`, `USAGE_MEDIA` audio focus, buffer-ready crossfade, and local/offline track resolution for Wrapped 2026 soundtrack & video preview audio."
   },
   {
     "tagName": "v0.0.15",

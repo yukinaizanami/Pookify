@@ -121,8 +121,10 @@ import com.blazify.music.constants.MiniPlayerBackgroundStyle
 import com.blazify.music.constants.MiniPlayerBackgroundStyleKey
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
+import com.blazify.music.constants.DynamicThemeKey
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -217,6 +219,7 @@ private fun NewMiniPlayer(
         defaultValue = MiniPlayerBackgroundStyle.GRADIENT,
     )
     val context = LocalContext.current
+    val dynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -280,9 +283,9 @@ private fun NewMiniPlayer(
             (600 / (1f + kotlin.math.exp(-(-11.44748 * swipeSensitivity + 9.04945)))).roundToInt()
         }
 
-    LaunchedEffect(mediaMetadata?.id, miniPlayerBackground) {
+    LaunchedEffect(mediaMetadata?.id, miniPlayerBackground, dynamicTheme) {
         gradientColors = emptyList()
-        if (miniPlayerBackground == MiniPlayerBackgroundStyle.GRADIENT) {
+        if (dynamicTheme && miniPlayerBackground == MiniPlayerBackgroundStyle.GRADIENT) {
             val url = mediaMetadata?.thumbnailUrl
             if (url != null) {
                 withContext(Dispatchers.IO) {
@@ -460,11 +463,19 @@ private fun NewMiniPlayer(
                     }
                 }
                 MiniPlayerBackgroundStyle.GRADIENT -> {
-                    val colors = if (gradientColors.isNotEmpty()) gradientColors
-                    else listOf(
-                        MaterialTheme.colorScheme.surfaceContainer,
-                        MaterialTheme.colorScheme.surfaceContainer,
-                    )
+                    val colors = if (!dynamicTheme) {
+                        listOf(
+                            lerp(MaterialTheme.colorScheme.primary, Color.Black, if (useDarkTheme) 0.45f else 0.18f),
+                            MaterialTheme.colorScheme.surfaceContainer,
+                        )
+                    } else if (gradientColors.isNotEmpty()) {
+                        gradientColors
+                    } else {
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainer,
+                            MaterialTheme.colorScheme.surfaceContainer,
+                        )
+                    }
                     Box(
                         Modifier
                             .fillMaxSize()

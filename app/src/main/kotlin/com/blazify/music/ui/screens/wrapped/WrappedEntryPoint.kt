@@ -9,6 +9,7 @@ package com.blazify.music.ui.screens.wrapped
 import android.content.Context
 import androidx.compose.runtime.compositionLocalOf
 import com.blazify.music.db.DatabaseDao
+import com.blazify.music.playback.DownloadUtil
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -20,6 +21,8 @@ internal val LocalWrappedManager = compositionLocalOf<WrappedManager> { error("N
 @InstallIn(SingletonComponent::class)
 internal interface WrappedEntryPoint {
     fun databaseDao(): DatabaseDao
+
+    fun downloadUtil(): DownloadUtil
 }
 
 internal fun provideWrappedManager(context: Context): WrappedManager {

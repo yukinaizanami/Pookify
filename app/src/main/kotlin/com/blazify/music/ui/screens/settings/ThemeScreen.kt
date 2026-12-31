@@ -245,7 +245,7 @@ fun ThemeControls(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                val isAutoSongTheme = dynamicTheme || selectedThemeColor == DefaultThemeColor
+                val isAutoSongTheme = dynamicTheme
                 val isCustomColor = !isAutoSongTheme &&
                     PaletteColors.none { it.seedColor == selectedThemeColor }
                 var showColorPicker by rememberSaveable { mutableStateOf(false) }
@@ -289,17 +289,22 @@ fun ThemeControls(
                     items(PaletteColors) { palette ->
                         val isDynamicPalette = palette.seedColor == Color.Transparent
                         val isSelected = if (isDynamicPalette) {
-                            selectedThemeColor == DefaultThemeColor
+                            isAutoSongTheme
                         } else {
-                            selectedThemeColor == palette.seedColor
+                            !isAutoSongTheme && selectedThemeColor == palette.seedColor
                         }
 
                         PaletteItem(
                             palette = palette,
                             isSelected = isSelected,
                             onClick = {
-                                val colorToSave = if (isDynamicPalette) DefaultThemeColor else palette.seedColor
-                                onSelectedThemeColorChange(colorToSave)
+                                if (isDynamicPalette) {
+                                    onDynamicThemeChange?.invoke(true)
+                                    onSelectedThemeColorChange(DefaultThemeColor)
+                                } else {
+                                    onDynamicThemeChange?.invoke(false)
+                                    onSelectedThemeColorChange(palette.seedColor)
+                                }
                             }
                         )
                     }
@@ -324,6 +329,7 @@ fun ThemeControls(
                             } else {
                                 picked
                             }
+                            onDynamicThemeChange?.invoke(false)
                             onSelectedThemeColorChange(safe)
                             showColorPicker = false
                         },

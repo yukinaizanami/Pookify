@@ -32,8 +32,10 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import com.blazify.music.LocalPlayerConnection
+import com.blazify.music.constants.DynamicThemeKey
 import com.blazify.music.ui.theme.PlayerColorExtractor
 import com.blazify.music.utils.loadedBitmap
+import com.blazify.music.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -61,8 +63,13 @@ fun rememberSongColors(isDark: Boolean): SongColors {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val mediaMetadata = playerConnection?.mediaMetadata?.collectAsState()?.value
+    val dynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
     var artColors by remember { mutableStateOf<List<Color>>(emptyList()) }
-    LaunchedEffect(mediaMetadata?.id) {
+    LaunchedEffect(mediaMetadata?.id, dynamicTheme) {
+        if (!dynamicTheme) {
+            artColors = emptyList()
+            return@LaunchedEffect
+        }
         val url = mediaMetadata?.thumbnailUrl
         if (url == null) {
             artColors = emptyList()
@@ -85,7 +92,11 @@ fun rememberSongColors(isDark: Boolean): SongColors {
                 PlayerColorExtractor.extractGradientColors(palette = palette, fallbackColor = 0xFF000000.toInt())
             }
     }
-    val start = artColors.firstOrNull() ?: MaterialTheme.colorScheme.primary
+    val start = if (dynamicTheme) {
+        artColors.firstOrNull() ?: MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     val end = lerp(start, Color.Black, if (isDark) 0.30f else 0.20f)
     val ink = if (start.luminance() > 0.6f) Color.Black else Color.White
     return SongColors(start, end, ink)

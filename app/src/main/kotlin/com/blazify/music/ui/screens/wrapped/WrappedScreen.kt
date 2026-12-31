@@ -200,6 +200,7 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
     var showVideo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.SideEffect { videoUp.value = showVideo }
     val context = LocalContext.current
+    val playerConnection = com.blazify.music.LocalPlayerConnection.current
     val isMuted by audioService.isMuted.collectAsStateWithLifecycle()
     val messagePair =
         rememberSaveable(state.totalMinutes, saver = messagePairSaver) {
@@ -207,6 +208,9 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
         }
 
     LaunchedEffect(Unit) {
+        if (playerConnection?.player?.isPlaying == true) {
+            playerConnection.player.pause()
+        }
         manager.prepare()
     }
 

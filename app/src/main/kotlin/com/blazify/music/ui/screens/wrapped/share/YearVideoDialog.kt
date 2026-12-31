@@ -366,9 +366,13 @@ private fun Done(
             AndroidView(
                 factory = { ctx ->
                     VideoView(ctx).apply {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_GAIN)
+                        }
                         setVideoURI(Uri.fromFile(s.file))
                         setOnPreparedListener { mp ->
                             mp.isLooping = true
+                            mp.setVolume(1f, 1f)
                             start()
                         }
                     }

@@ -7,17 +7,18 @@
 package com.blazify.music.ui.screens.wrapped
 
 import android.content.Context
-import android.net.ConnectivityManager
 import androidx.core.net.toUri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import com.blazify.music.constants.AudioQuality
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.blazify.music.ui.screens.wrapped.share.YearVideoMaker
-import com.blazify.music.utils.YTPlayerUtils
-import com.blazify.music.utils.dataStore
-import com.blazify.music.utils.get
+import com.blazify.music.utils.LocalMusic
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -28,13 +29,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -56,12 +58,18 @@ class WrappedAudioService(
 ) {
     private val context = context.applicationContext
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val connectivityManager = this.context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val entryPoint by lazy {
+        EntryPointAccessors.fromApplication(this.context, WrappedEntryPoint::class.java)
+    }
+    private val songDataSourceFactory by lazy {
+        DefaultDataSource.Factory(this.context, entryPoint.downloadUtil().songReader())
+    }
     private val chorusFinder by lazy { YearVideoMaker(this.context) }
 
     private class Clip(
         val uri: android.net.Uri,
         val startMs: Long,
+        val cacheKey: String?,
     )
 
     private var order: List<String> = emptyList()
@@ -112,7 +120,17 @@ class WrappedAudioService(
                         BeatMeter(sink).also { meter = it }
                     }
             }
-        return ExoPlayer.Builder(context, renderers).build().apply {
+        return ExoPlayer.Builder(context, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(songDataSourceFactory))
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true,
+            )
+            .build()
+            .apply {
             meter?.let { meters[this] = it }
             weights[this] = 0f
             addListener(
@@ -163,19 +181,20 @@ class WrappedAudioService(
 
     private suspend fun resolve(id: String): Clip? =
         runCatching {
-            val quality =
-                context.dataStore.get(com.blazify.music.constants.AudioQualityKey).let { value ->
-                    if (value == "VERY_HIGH") AudioQuality.HIGH else AudioQuality.entries.find { it.name == value } ?: AudioQuality.AUTO
-                }
-            val url =
-                YTPlayerUtils
-                    .playerResponseForPlayback(videoId = id, audioQuality = quality, connectivityManager = connectivityManager)
-                    .getOrNull()
-                    ?.streamUrl
+            val chorus = withTimeoutOrNull(4_000) { chorusFinder.chorusMs(id) } ?: 45_000L
+            val startMs = (chorus - LEAD_IN_MS).coerceAtLeast(0)
+            if (LocalMusic.isLocal(id)) {
+                val localPath = entryPoint.databaseDao().song(id).first()?.song?.localPath
                     ?.takeIf { it.isNotBlank() } ?: return@runCatching null
-            // Start a breath before the chorus line, so the fade-in has finished as it is sung.
-            val chorus = withTimeoutOrNull(6_000) { chorusFinder.chorusMs(id) } ?: 45_000L
-            Clip(url.toUri(), (chorus - LEAD_IN_MS).coerceAtLeast(0))
+                val uri = if (localPath.startsWith("content://") || localPath.startsWith("file://")) {
+                    localPath.toUri()
+                } else {
+                    android.net.Uri.fromFile(File(localPath))
+                }
+                Clip(uri = uri, startMs = startMs, cacheKey = null)
+            } else {
+                Clip(uri = id.toUri(), startMs = startMs, cacheKey = id)
+            }
         }.onFailure { Timber.tag(TAG).w(it, "Could not look up $id") }.getOrNull()
 
     /** Plays the song a page asked for, fading over from whatever is playing. Null keeps the music going. */
@@ -221,7 +240,12 @@ class WrappedAudioService(
         }
         val player = standby ?: newPlayer().also { standby = it }
         player.volume = 0f
-        player.setMediaItem(MediaItem.Builder().setUri(clip.uri).setMediaId(id).build(), clip.startMs)
+        val mediaItem = MediaItem.Builder()
+            .setUri(clip.uri)
+            .setMediaId(id)
+            .apply { if (clip.cacheKey != null) setCustomCacheKey(clip.cacheKey) }
+            .build()
+        player.setMediaItem(mediaItem, clip.startMs)
         player.prepare()
         standbyId = id
         return true
@@ -256,6 +280,10 @@ class WrappedAudioService(
         fadeJob?.cancel()
         fadeJob =
             scope.launch {
+                val waitStart = System.currentTimeMillis()
+                while (isActive && incoming.playbackState == Player.STATE_BUFFERING && System.currentTimeMillis() - waitStart < 4_000L) {
+                    delay(50)
+                }
                 val steps = FADE_MS / STEP_MS
                 for (i in 1..steps) {
                     val t = i / steps.toFloat()
