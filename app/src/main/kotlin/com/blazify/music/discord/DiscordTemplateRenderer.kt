@@ -16,13 +16,19 @@ object DiscordTemplateRenderer {
         spotifyName: String = "",
     ): String {
         val effectiveSpotifyName = spotifyName.ifBlank { title }
+        val validSpotifyId = spotifyId.takeIf { it.length == 22 }.orEmpty()
         val effectiveSpotifyUrl =
-            if (spotifyId.isNotBlank()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
+            if (validSpotifyId.isNotEmpty()) "${DiscordDefaults.SPOTIFY_TRACK_URL}$validSpotifyId"
             else SpotifyTrackCache.encodeSpotifySearchUrl(artist, effectiveSpotifyName)
         val result = template
+            // Support both https://open.spotify.com/track/{spotify.id} and {song.id} seamlessly
+            .replace("https://open.spotify.com/track/{spotify.id}", effectiveSpotifyUrl)
+            .replace("http://open.spotify.com/track/{spotify.id}", effectiveSpotifyUrl)
+            .replace("https://open.spotify.com/track/{song.id}", effectiveSpotifyUrl)
+            .replace("http://open.spotify.com/track/{song.id}", effectiveSpotifyUrl)
             .replace("{song.name}", title)
             .replace("{song.id}", songId)
-            .replace("{spotify.id}", spotifyId)
+            .replace("{spotify.id}", validSpotifyId)
             .replace("{spotify.name}", effectiveSpotifyName)
             .replace("{spotify.url}", effectiveSpotifyUrl)
             .replace("{artist.name}", artist)

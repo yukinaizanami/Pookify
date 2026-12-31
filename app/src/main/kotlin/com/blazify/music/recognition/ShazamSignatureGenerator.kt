@@ -46,6 +46,29 @@ internal object ShazamSignatureGenerator {
         0.5 * (1.0 - cos(2.0 * PI * (i + 1).toDouble() / 2049.0))
     }
 
+    private val BIT_REV = IntArray(FFT_SIZE).apply {
+        var j = 0
+        for (i in 1 until FFT_SIZE) {
+            var bit = FFT_SIZE ushr 1
+            while (j and bit != 0) {
+                j = j xor bit
+                bit = bit ushr 1
+            }
+            j = j xor bit
+            this[i] = j
+        }
+    }
+
+    private val STAGE_STEP_RE = DoubleArray(11) { stage ->
+        val halfLen = 1 shl stage
+        cos(-PI / halfLen)
+    }
+
+    private val STAGE_STEP_IM = DoubleArray(11) { stage ->
+        val halfLen = 1 shl stage
+        kotlin.math.sin(-PI / halfLen)
+    }
+
     /**
      * Generates a Shazam-compatible audio fingerprint from raw 16-bit PCM samples.
      *
@@ -101,6 +124,11 @@ internal object ShazamSignatureGenerator {
             return encodeSignature()
         }
 
+        // Reusable scratch buffers (no heap allocations per FFT hop)
+        private val fftRe = DoubleArray(FFT_SIZE)
+        private val fftIm = DoubleArray(FFT_SIZE)
+        private val spreadScratch = DoubleArray(FFT_OUTPUT_SIZE)
+
         private fun feedSamples(pcm: ShortArray, start: Int, count: Int) {
             for (k in start until start + count) {
                 samplesRing[samplesPos] = pcm[k].toInt()
@@ -109,12 +137,12 @@ internal object ShazamSignatureGenerator {
         }
 
         private fun doFFT() {
-            // Build windowed excerpt from ring buffer (oldest → newest)
-            val windowed = DoubleArray(FFT_SIZE) { i ->
-                samplesRing[(samplesPos + i) % FFT_SIZE].toDouble() * HANNING[i]
+            for (i in 0 until FFT_SIZE) {
+                val revIdx = BIT_REV[i]
+                fftRe[revIdx] = samplesRing[(samplesPos + i) % FFT_SIZE].toDouble() * HANNING[i]
+                fftIm[revIdx] = 0.0
             }
-            val result = computeRfft(windowed)
-            result.copyInto(fftOutputs[fftPos])
+            computeRfftInPlace(fftRe, fftIm, fftOutputs[fftPos])
             fftPos = (fftPos + 1) % RING_BUF_SIZE
             fftNumWritten++
         }
@@ -127,31 +155,24 @@ internal object ShazamSignatureGenerator {
         }
 
         private fun doPeakSpreading() {
-            // Start with a copy of the last FFT output
             val lastFftIdx = (fftPos - 1 + RING_BUF_SIZE) % RING_BUF_SIZE
-            val spread = fftOutputs[lastFftIdx].copyOf()
+            fftOutputs[lastFftIdx].copyInto(spreadScratch)
 
-            // Frequency spreading: 3-point running max (in-place, forward pass)
             for (pos in 0 until FFT_OUTPUT_SIZE - 2) {
-                spread[pos] = maxOf(spread[pos], spread[pos + 1], spread[pos + 2])
+                spreadScratch[pos] = maxOf(spreadScratch[pos], spreadScratch[pos + 1], spreadScratch[pos + 2])
             }
 
-            // Time spreading: propagate max to/from older spread entries at offsets -1, -3, -6
-            // Only older entries are updated; the new entry keeps only frequency spreading (matches C++).
             for (pos in 0 until FFT_OUTPUT_SIZE) {
-                var maxVal = spread[pos]
+                var maxVal = spreadScratch[pos]
                 for (offset in intArrayOf(-1, -3, -6)) {
                     val idx = ((spreadPos + offset) % RING_BUF_SIZE + RING_BUF_SIZE) % RING_BUF_SIZE
                     val oldVal = spreadFfts[idx][pos]
                     if (oldVal > maxVal) maxVal = oldVal
                     spreadFfts[idx][pos] = maxVal
                 }
-                // Note: spread[pos] is intentionally NOT updated here.
-                // The new entry stored in spreadFfts should only have frequency spreading applied,
-                // not time spreading. This matches the original C++ vibra implementation.
             }
 
-            spread.copyInto(spreadFfts[spreadPos])
+            spreadScratch.copyInto(spreadFfts[spreadPos])
             spreadPos = (spreadPos + 1) % RING_BUF_SIZE
             spreadNumWritten++
         }
@@ -314,41 +335,21 @@ internal object ShazamSignatureGenerator {
     }
 
     /**
-     * Computes the real-input FFT of [windowed] (size 2048) using an iterative
-     * Cooley-Tukey radix-2 DIT algorithm.
-     *
-     * Returns FFT_OUTPUT_SIZE (1025) magnitude values:
-     *   magnitude[k] = max((re[k]² + im[k]²) / 2^17, 1e-10)
-     *
-     * This matches the FFTW3 r2c output format used in the C++ vibra library.
+     * In-place Cooley-Tukey radix-2 DIT FFT writing magnitude² / 2^17 into [outMag].
+     * Reuses caller-owned [re] (already bit-reversed) and [im] buffers and precomputed twiddles.
      */
-    private fun computeRfft(windowed: DoubleArray): DoubleArray {
-        val n = windowed.size  // 2048
-        val re = windowed.copyOf()
-        val im = DoubleArray(n)
-
-        // Bit-reversal permutation
-        var j = 0
-        for (i in 1 until n) {
-            var bit = n ushr 1
-            while (j and bit != 0) {
-                j = j xor bit
-                bit = bit ushr 1
-            }
-            j = j xor bit
-            if (i < j) {
-                var tmp = re[i]; re[i] = re[j]; re[j] = tmp
-                tmp = im[i]; im[i] = im[j]; im[j] = tmp
-            }
-        }
-
-        // Cooley-Tukey butterfly stages (11 stages for n=2048)
+    private fun computeRfftInPlace(
+        re: DoubleArray,
+        im: DoubleArray,
+        outMag: DoubleArray,
+    ) {
+        val n = FFT_SIZE
+        var stage = 0
         var len = 2
         while (len <= n) {
             val halfLen = len ushr 1
-            val ang = -PI / halfLen       // = -2π / len
-            val wBaseRe = cos(ang)
-            val wBaseIm = kotlin.math.sin(ang)
+            val wBaseRe = STAGE_STEP_RE[stage]
+            val wBaseIm = STAGE_STEP_IM[stage]
             var i = 0
             while (i < n) {
                 var wRe = 1.0
@@ -371,16 +372,16 @@ internal object ShazamSignatureGenerator {
                 i += len
             }
             len = len shl 1
+            stage++
         }
 
-        // Extract magnitudes for bins 0..n/2 (FFT_OUTPUT_SIZE = 1025)
         val scaleFactor = 1.0 / (1 shl 17)
         val minVal = 1e-10
-        return DoubleArray(FFT_OUTPUT_SIZE) { idx ->
+        for (idx in 0 until FFT_OUTPUT_SIZE) {
             val r = re[idx]
             val img = im[idx]
             val mag = (r * r + img * img) * scaleFactor
-            if (mag < minVal) minVal else mag
+            outMag[idx] = if (mag < minVal) minVal else mag
         }
     }
 }

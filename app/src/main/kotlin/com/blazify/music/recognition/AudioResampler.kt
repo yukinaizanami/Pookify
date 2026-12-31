@@ -42,6 +42,75 @@ data class DecodedAudio(
 object AudioResampler {
     private const val TAG = "AudioResampler"
 
+    fun computeRmsAndPeak(pcm16Le: ByteArray, lengthBytes: Int = pcm16Le.size): Pair<Double, Int> {
+        val count = (lengthBytes / 2).coerceAtLeast(1)
+        var sumSq = 0.0
+        var peak = 0
+        var i = 0
+        while (i + 1 < lengthBytes) {
+            val s = ((pcm16Le[i].toInt() and 0xFF) or (pcm16Le[i + 1].toInt() shl 8)).toShort().toInt()
+            val a = if (s < 0) -s else s
+            if (a > peak) peak = a
+            sumSq += s.toDouble() * s.toDouble()
+            i += 2
+        }
+        return kotlin.math.sqrt(sumSq / count) to peak
+    }
+
+    /**
+     * Fast single-pass linear resampler with DC-offset removal and gentle auto-gain
+     * normalization for quiet microphone captures (avoids distortion on loud audio).
+     */
+    fun resampleAndCondition16kMono(
+        rawPcm16Le: ByteArray,
+        inputSampleRateHz: Int,
+        outputSampleRateHz: Int = 16_000,
+    ): ByteArray {
+        val inputSamples = rawPcm16Le.size / 2
+        if (inputSamples <= 0) return ByteArray(0)
+
+        var sum = 0L
+        var peak = 0
+        var idx = 0
+        while (idx + 1 < rawPcm16Le.size) {
+            val s = ((rawPcm16Le[idx].toInt() and 0xFF) or (rawPcm16Le[idx + 1].toInt() shl 8)).toShort().toInt()
+            sum += s
+            val absS = if (s < 0) -s else s
+            if (absS > peak) peak = absS
+            idx += 2
+        }
+        val dcOffset = sum.toDouble() / inputSamples
+        // Gently normalize very quiet captures toward healthy FFT headroom without clipping peaks.
+        val gain = if (peak in 80..6000) (14_000.0 / peak).coerceAtMost(8.0) else 1.0
+
+        val invRatio = inputSampleRateHz.toDouble() / outputSampleRateHz.toDouble()
+        val outputSamples = if (inputSampleRateHz == outputSampleRateHz) {
+            inputSamples
+        } else {
+            (inputSamples.toDouble() / invRatio).toInt().coerceAtLeast(1)
+        }
+        val out = ByteArray(outputSamples * 2)
+
+        for (i in 0 until outputSamples) {
+            val srcPos = if (inputSampleRateHz == outputSampleRateHz) i.toDouble() else i * invRatio
+            val srcIdx = srcPos.toInt().coerceAtMost(inputSamples - 1)
+            val bytePos = srcIdx * 2
+            val s0 = ((rawPcm16Le[bytePos].toInt() and 0xFF) or (rawPcm16Le[bytePos + 1].toInt() shl 8)).toShort().toDouble()
+            val sampleVal = if (bytePos + 3 < rawPcm16Le.size && inputSampleRateHz != outputSampleRateHz) {
+                val frac = srcPos - srcIdx
+                val s1 = ((rawPcm16Le[bytePos + 2].toInt() and 0xFF) or (rawPcm16Le[bytePos + 3].toInt() shl 8)).toShort().toDouble()
+                s0 * (1.0 - frac) + s1 * frac
+            } else {
+                s0
+            }
+            val conditioned = ((sampleVal - dcOffset) * gain).toInt().coerceIn(-32768, 32767)
+            val o = i * 2
+            out[o] = (conditioned and 0xFF).toByte()
+            out[o + 1] = ((conditioned ushr 8) and 0xFF).toByte()
+        }
+        return out
+    }
+
     suspend fun resample(
         decodedAudio: DecodedAudio,
         outputSampleRate: Int

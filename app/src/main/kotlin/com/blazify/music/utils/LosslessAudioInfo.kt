@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Inspects legal local lossless audio files (FLAC, ALAC, WAV, AIFF) stored on
@@ -51,6 +52,8 @@ object LosslessAudioInfo {
 
     private val LOSSLESS_EXTENSIONS = setOf("flac", "wav", "alac", "aiff", "aif")
     private val LOSSLESS_MIMES = listOf("flac", "alac", "wav", "x-wav", "aiff", "x-aiff")
+    private val specCache = ConcurrentHashMap<String, Spec>()
+    private const val MAX_SPEC_CACHE = 256
 
     fun isLossless(mime: String?, pathOrName: String?): Boolean {
         val m = mime?.lowercase().orEmpty()
@@ -83,6 +86,8 @@ object LosslessAudioInfo {
     }
 
     suspend fun inspect(context: Context, uri: Uri): Spec? = withContext(Dispatchers.IO) {
+        val key = uri.toString()
+        specCache[key]?.let { return@withContext it }
         runCatching {
             val extractor = MediaExtractor()
             try {
@@ -117,7 +122,12 @@ object LosslessAudioInfo {
                         channels = channels,
                         rawBitrateBps = rawBitrateBps,
                     )
-                    return@runCatching Spec(codec, sampleRate, bitDepth, channels, bitrate)
+                    val spec = Spec(codec, sampleRate, bitDepth, channels, bitrate)
+                    if (specCache.size >= MAX_SPEC_CACHE) {
+                        specCache.keys.firstOrNull()?.let { specCache.remove(it) }
+                    }
+                    specCache[key] = spec
+                    return@runCatching spec
                 }
                 null
             } finally {

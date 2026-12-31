@@ -264,7 +264,7 @@ object AudioFidelityEngine {
         val isWired = device?.deviceTypeLabel?.contains("Wired", ignoreCase = true) == true
         val isUsbDac = device?.isUsbDac == true
         val routeScore = when {
-            isUsbDac && (device?.bitPerfectActive == true || outputMode == AudioOutputEngine.OutputMode.USB_DAC_DIRECT || usbBitPerfectBypass) -> 30
+            isUsbDac && (device.bitPerfectActive || outputMode == AudioOutputEngine.OutputMode.USB_DAC_DIRECT || usbBitPerfectBypass) -> 30
             isUsbDac || (isWired && floatOutput) -> 26
             isBluetooth -> {
                 notes += "Bluetooth A2DP re-encodes audio wirelessly"

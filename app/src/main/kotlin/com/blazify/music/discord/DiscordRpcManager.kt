@@ -558,20 +558,10 @@ object DiscordRpcManager {
                     val refreshToken = if (isUser) null else DiscordTokenStore.getRefreshToken()
                     val expiresAt = DiscordTokenStore.getExpiresAt()
                     val nowSec = System.currentTimeMillis() / 1000L
-                    val needsRefresh = !isUser && !refreshToken.isNullOrEmpty() &&
+                    if (!isUser && !refreshToken.isNullOrEmpty() &&
                         expiresAt > 0L &&
                         (expiresAt - nowSec) < 3600L
-
-                    Timber.tag(TAG).i(
-                        "reconnectWithToken: isUser=%s, hasRefreshToken=%s, expiresAt=%d, now=%d, needsRefresh=%s",
-                        isUser,
-                        !refreshToken.isNullOrEmpty(),
-                        expiresAt,
-                        nowSec,
-                        needsRefresh,
-                    )
-
-                    if (needsRefresh && refreshToken != null) {
+                    ) {
                         Timber.tag(TAG).i("reconnectWithToken: proactive token refresh")
                         val refreshed = try {
                             auth.refresh(refreshToken, clientId = currentClientIdLong())

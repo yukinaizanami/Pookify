@@ -808,6 +808,28 @@ fun SongMenu(
                         song.artists.firstOrNull()?.let { artist ->
                             blockArtistMenuItem(artist.id, artist.name, onDismiss)
                         },
+                        Material3MenuItemData(
+                            title = { Text("Open on Spotify") },
+                            description = { Text("Recognize Spotify ID & open track on Spotify") },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.link),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                val artistText = orderedArtists.joinToString { it.name }
+                                com.blazify.music.utils.SpotifyTrackCache.openOnSpotify(
+                                    context = context,
+                                    songId = song.id,
+                                    artist = artistText,
+                                    title = song.song.title,
+                                    scope = coroutineScope,
+                                    onIdResolved = { com.blazify.music.discord.DiscordRpcManager.notifySettingsChanged() },
+                                )
+                                onDismiss()
+                            },
+                        ),
                     ),
             )
         }

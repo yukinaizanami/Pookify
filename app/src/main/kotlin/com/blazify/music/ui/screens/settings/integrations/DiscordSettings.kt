@@ -169,7 +169,12 @@ fun DiscordSettings(
     var spotifyMetaRevision by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { SpotifyTrackCache.init(context) }
     val currentSpotifyMeta = remember(song?.song?.id, spotifyMetaRevision) {
-        SpotifyTrackCache.get(song?.song?.id)
+        val current = song
+        SpotifyTrackCache.get(
+            songId = current?.song?.id,
+            artist = current?.artists?.joinToString { it.name }.orEmpty(),
+            title = current?.song?.title.orEmpty(),
+        )
     }
 
     var showActivityTypeDialog by remember { mutableStateOf(false) }
@@ -1641,24 +1646,15 @@ private fun openInTargetApp(
         else -> null
     }
     if (pkg == "com.spotify.music") {
-        val spotifySchemeUri = when {
-            url.startsWith("https://open.spotify.com/track/") -> {
-                val trackId = url.removePrefix("https://open.spotify.com/track/").substringBefore('?')
-                if (trackId.length == 22) "spotify:track:$trackId".toUri() else null
-            }
-            url.startsWith("https://open.spotify.com/search/") -> {
-                val decoded = android.net.Uri.decode(url.removePrefix("https://open.spotify.com/search/").substringBefore('?'))
-                if (decoded.isNotBlank()) "spotify:search:$decoded".toUri() else null
-            }
-            else -> null
+        val trackId = url.takeIf { it.startsWith("https://open.spotify.com/track/") }
+            ?.removePrefix("https://open.spotify.com/track/")?.substringBefore('?')
+        val queryTitle = if (url.startsWith("https://open.spotify.com/search/")) {
+            android.net.Uri.decode(url.removePrefix("https://open.spotify.com/search/").substringBefore('?'))
+        } else {
+            ""
         }
-        if (spotifySchemeUri != null) {
-            val nativeIntent = Intent(Intent.ACTION_VIEW, spotifySchemeUri).apply {
-                setPackage("com.spotify.music")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (runCatching { context.startActivity(nativeIntent) }.isSuccess) return
-        }
+        SpotifyTrackCache.launchSpotifyTarget(context, trackId = trackId, artist = "", title = queryTitle)
+        return
     }
     if (pkg != null) {
         val targeted = Intent(Intent.ACTION_VIEW, uri).apply {

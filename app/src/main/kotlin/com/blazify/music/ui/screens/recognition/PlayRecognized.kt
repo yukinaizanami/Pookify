@@ -50,6 +50,13 @@ class RecognizedPlayer internal constructor(
                 withContext(Dispatchers.IO) {
                     runCatching { SpotifyImport.search(SpotifyPlaylist.Track(title, artist, 0))?.id }.getOrNull()
                 } ?: videoId
+            if (found != null) {
+                com.blazify.music.utils.SpotifyTrackCache.get(null, artist, title)?.let { cached ->
+                    if (cached.spotifyId.length == 22) {
+                        com.blazify.music.utils.SpotifyTrackCache.put(found, cached.spotifyId, cached.spotifyName.ifBlank { title }, artist)
+                    }
+                }
+            }
             finding = false
             if (found != null && playerConnection != null) {
                 playerConnection.playQueue(YouTubeQueue(WatchEndpoint(videoId = found)))

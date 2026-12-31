@@ -16,55 +16,38 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /**
- * Shazam music recognition with built-in rate limiting and queue management
+ * Shazam music recognition with fast concurrent-limited HTTP execution, caching, and retry.
  */
 object Shazam {
     private const val TAG = "ShazamApi"
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-
     // Configuration
-    private const val MAX_CONCURRENT_REQUESTS = 2
-    
-    private const val MIN_REQUEST_INTERVAL_MS = 1000L
-    
+    private const val MAX_CONCURRENT_REQUESTS = 3
+    private const val MIN_REQUEST_INTERVAL_MS = 300L
     private const val MAX_RETRIES = 3
-    
-    private const val INITIAL_RETRY_DELAY_MS = 2000L
-    
+    private const val INITIAL_RETRY_DELAY_MS = 1000L
     private const val CACHE_DURATION_MS = 300000L
-    
-    private const val MAX_QUEUE_SIZE = 50
 
     // Internal State
-    private val activeRequests = AtomicInteger(0)
-    
+    private val concurrencySemaphore = Semaphore(MAX_CONCURRENT_REQUESTS)
     private var lastRequestTime = 0L
-    
-    private val requestMutex = Mutex()
-    
-    private val requestQueue = ConcurrentLinkedQueue<PendingRequest>()
-    
+    private val rateMutex = Mutex()
     private val resultCache = ConcurrentHashMap<String, CachedResult>()
-    
-    private var nextRequestId = 0L
-    
-    private var isProcessingQueue = false
 
     // HTTP Client Configuration
     private val client by lazy {
@@ -79,19 +62,18 @@ object Shazam {
                 )
             }
             expectSuccess = false
-            
+
             engine {
-                requestTimeout = 30000
+                requestTimeout = 10_000
             }
         }
     }
 
     private val userAgents = listOf(
-        "Dalvik/2.1.0 (Linux; U; Android 5.0.2; VS980 4G Build/LRX22G)",
-        "Dalvik/1.6.0 (Linux; U; Android 4.4.2; SM-T210 Build/KOT49H)",
-        "Dalvik/2.1.0 (Linux; U; Android 5.1.1; SM-P905V Build/LMY47X)",
-        "Dalvik/2.1.0 (Linux; U; Android 6.0.1; SM-G920F Build/MMB29K)",
-        "Dalvik/2.1.0 (Linux; U; Android 5.0; SM-G900F Build/LRX21T)"
+        "Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/AP2A.240805.005)",
+        "Dalvik/2.1.0 (Linux; U; Android 13; SM-S918B Build/TP1A.220624.014)",
+        "Dalvik/2.1.0 (Linux; U; Android 12; Pixel 6 Build/SQ3A.220705.004)",
+        "Dalvik/2.1.0 (Linux; U; Android 14; OnePlus CPH2573 Build/UKQ1.230924.001)",
     )
 
     private val timezones = listOf(
@@ -113,103 +95,31 @@ object Shazam {
             return Result.success(it)
         }
 
-        Timber.tag(TAG).d("No cache hit, enqueueing request (pending=%d, active=%d)", requestQueue.size, activeRequests.get())
-        return enqueueRequest(signature, sampleDurationMs)
+        return runCatching {
+            concurrencySemaphore.withPermit {
+                executeRequest(signature, sampleDurationMs)
+            }
+        }.fold(
+            onSuccess = { it },
+            onFailure = { Result.failure(it) },
+        )
     }
 
-    /**
-     * Get number of pending requests in queue
-     */
-    fun getPendingRequestsCount(): Int = requestQueue.size
+    fun getPendingRequestsCount(): Int = 0
 
-    /**
-     * Get number of active requests
-     */
-    fun getActiveRequestsCount(): Int = activeRequests.get()
+    fun getActiveRequestsCount(): Int = MAX_CONCURRENT_REQUESTS - concurrencySemaphore.availablePermits
 
-    /**
-     * Clear cache
-     */
     fun clearCache() {
         resultCache.clear()
     }
 
-    /**
-     * Cancel all pending requests
-     */
     fun cancelPendingRequests() {
-        requestQueue.clear()
+        // Callers cancel their own coroutines cleanly.
     }
 
-    /**
-     * Cleanup resources
-     */
     fun cleanup() {
-        cancelPendingRequests()
         clearCache()
         client.close()
-    }
-
-    /**
-     * Enqueue request for processing
-     */
-    private suspend fun enqueueRequest(
-        signature: String,
-        sampleDurationMs: Long
-    ): Result<RecognitionResult> = requestMutex.withLock {
-        if (requestQueue.size >= MAX_QUEUE_SIZE) {
-            Timber.tag(TAG).w("Request queue full (%d/%d), rejecting request", requestQueue.size, MAX_QUEUE_SIZE)
-            return Result.failure(Exception("Request queue is full. Please wait."))
-        }
-
-        val requestId = nextRequestId++
-        val request = PendingRequest(
-            id = requestId,
-            signature = signature,
-            sampleDurationMs = sampleDurationMs
-        )
-
-        requestQueue.offer(request)
-        Timber.tag(TAG).d("Request #%d enqueued (queue size=%d)", requestId, requestQueue.size)
-
-        if (!isProcessingQueue) {
-            isProcessingQueue = true
-            Timber.tag(TAG).d("Starting queue processor")
-            processQueue()
-        }
-
-        return request.awaitResult()
-    }
-
-    /**
-     * Process request queue
-     */
-    private suspend fun processQueue() {
-        while (true) {
-            val request = requestQueue.poll() ?: break
-
-            while (activeRequests.get() >= MAX_CONCURRENT_REQUESTS) {
-                delay(100)
-            }
-
-            activeRequests.incrementAndGet()
-
-            scope.launch {
-            try {
-                val result = executeRequest(request.signature, request.sampleDurationMs)
-                request.completeWith(result)
-            } catch (e: Exception) {
-                Timber.tag(TAG).w(e, "Request #%d failed in queue processor", request.id)
-                request.completeWith(Result.failure(e))
-                } finally {
-                    activeRequests.decrementAndGet()
-                }
-            }
-
-            enforceRateLimit()
-        }
-
-        isProcessingQueue = false
     }
 
     /**
@@ -315,15 +225,12 @@ object Shazam {
     /**
      * Enforce minimum time between requests
      */
-    private suspend fun enforceRateLimit() {
+    private suspend fun enforceRateLimit() = rateMutex.withLock {
         val currentTime = System.currentTimeMillis()
         val timeSinceLastRequest = currentTime - lastRequestTime
-
-        if (timeSinceLastRequest < MIN_REQUEST_INTERVAL_MS) {
-            val delayTime = MIN_REQUEST_INTERVAL_MS - timeSinceLastRequest
-            delay(delayTime)
+        if (lastRequestTime > 0L && timeSinceLastRequest < MIN_REQUEST_INTERVAL_MS) {
+            delay(MIN_REQUEST_INTERVAL_MS - timeSinceLastRequest)
         }
-
         lastRequestTime = System.currentTimeMillis()
     }
 

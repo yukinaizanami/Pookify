@@ -5160,7 +5160,8 @@ class MusicService :
         scope.launch(Dispatchers.IO) {
             val (freshSongId, freshIsPlaying) = withContext(Dispatchers.Main.immediate) {
                 player.currentMetadata?.id to player.isPlaying
-            } ?: return@launch
+            }
+            if (freshSongId == null) return@launch
             if (!freshIsPlaying && !dataStore.get(DiscordShowWhenPausedKey, false)) {
                 DiscordRpcManager.clear()
                 return@launch
@@ -5223,7 +5224,7 @@ class MusicService :
         val showSpotifyId = dataStore.get(DiscordShowSpotifyIdKey, false)
         val listenPlatform = dataStore.get(DiscordListenPlatformKey, "ytmusic")
         SpotifyTrackCache.init(this@MusicService)
-        val spotifyMeta = SpotifyTrackCache.get(song.song.id)
+        val spotifyMeta = SpotifyTrackCache.get(song.song.id, artistName, song.song.title)
         val spotifyId = spotifyMeta?.spotifyId.orEmpty()
         val spotifyName = spotifyMeta?.spotifyName.orEmpty()
         var appleMusicUrl = spotifyMeta?.appleMusicUrl.orEmpty()
@@ -5296,7 +5297,12 @@ class MusicService :
             DiscordRpcManager.prefetchImages(listOf(nextArtUrl))
         }
 
-        if ((listenPlatform == "spotify" || listenPlatform == "both") && spotifyId.isBlank()) {
+        val wantsSpotify = listenPlatform == "spotify" ||
+            listenPlatform == "both" ||
+            useSpotifyMeta ||
+            showSpotifyId ||
+            (advancedMode && (btn1Url.contains("spotify", ignoreCase = true) || btn2Url.contains("spotify", ignoreCase = true)))
+        if (wantsSpotify && spotifyId.isBlank()) {
             scope.launch(Dispatchers.IO) {
                 val resolvedId = SpotifyTrackCache.resolveSpotifyTrackId(song.song.id, artistName, song.song.title)
                 if (!resolvedId.isNullOrBlank() && DiscordRpcManager.isReady() && discordRpcEnabled) {

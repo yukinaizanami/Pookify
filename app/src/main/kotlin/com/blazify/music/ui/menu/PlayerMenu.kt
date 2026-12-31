@@ -762,6 +762,30 @@ fun PlayerMenu(
                                 ),
                             )
                         }
+                        add(
+                            Material3MenuItemData(
+                                title = { Text("Open on Spotify") },
+                                description = { Text("Recognize Spotify ID & open track on Spotify") },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.link),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    val artistText = mediaMetadata.artists.joinToString { it.name }
+                                    com.blazify.music.utils.SpotifyTrackCache.openOnSpotify(
+                                        context = context,
+                                        songId = mediaMetadata.id,
+                                        artist = artistText,
+                                        title = mediaMetadata.title,
+                                        scope = coroutineScope,
+                                        onIdResolved = { com.blazify.music.discord.DiscordRpcManager.notifySettingsChanged() },
+                                    )
+                                    onDismiss()
+                                },
+                            ),
+                        )
                         // The artist of the song playing, so a whole artist can go from here.
                         mediaMetadata.artists.firstOrNull()?.let { artist ->
                             add(blockArtistMenuItem(artist.id, artist.name, onDismiss))
