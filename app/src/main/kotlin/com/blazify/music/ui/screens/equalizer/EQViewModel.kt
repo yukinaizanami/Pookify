@@ -12,6 +12,7 @@ import com.blazify.music.constants.DspPrecisionKey
 import com.blazify.music.constants.EqBandCountKey
 import com.blazify.music.constants.HiResFloatOutputKey
 import com.blazify.music.constants.PreampLimiterEnabledKey
+import com.blazify.music.constants.PowerampDspEnabledKey
 import com.blazify.music.constants.StereoBalanceKey
 import com.blazify.music.constants.StereoWidthKey
 import com.blazify.music.constants.ToneBassDbKey
@@ -106,6 +107,7 @@ class EQViewModel @Inject constructor(
             val balance = (prefs?.get(StereoBalanceKey) ?: 0f).toDouble().coerceIn(-1.0, 1.0)
             val limiter = prefs?.get(PreampLimiterEnabledKey) ?: true
             val crossfeed = prefs?.get(CrossfeedEnabledKey) ?: false
+            val powerampDsp = prefs?.get(PowerampDspEnabledKey) ?: true
 
             val existing = eqProfileRepository.getAllProfiles().find { it.id == BAND_PROFILE_ID }
             val freqs = EqPresets.frequenciesFor(savedBandCount)
@@ -136,6 +138,7 @@ class EQViewModel @Inject constructor(
                     stereoBalance = balance,
                     limiterEnabled = limiter,
                     crossfeedEnabled = crossfeed,
+                    powerampProcessing = powerampDsp,
                 )
             }
             pushDspSettings()
@@ -280,6 +283,14 @@ class EQViewModel @Inject constructor(
         }
     }
 
+    fun setPowerampProcessingEnabled(enabled: Boolean) {
+        _state.update { it.copy(powerampProcessing = enabled) }
+        pushDspSettings()
+        viewModelScope.launch {
+            runCatching { context.dataStore.edit { it[PowerampDspEnabledKey] = enabled } }
+        }
+    }
+
     private fun pushDspSettings() {
         val s = _state.value
         equalizerService.updateDspSettings(
@@ -292,6 +303,7 @@ class EQViewModel @Inject constructor(
                 stereoBalance = s.stereoBalance,
                 bitExactBypass = s.usbBitPerfectBypass,
                 float32Precision = s.dspPrecision == AudioOutputEngine.DspPrecision.FLOAT32,
+                powerampProcessing = s.powerampProcessing && !s.usbBitPerfectBypass,
             ),
         )
     }

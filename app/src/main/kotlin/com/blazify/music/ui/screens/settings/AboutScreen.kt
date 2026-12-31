@@ -71,6 +71,7 @@ import com.blazify.music.ui.utils.backToMain
 import java.util.Locale
 
 private const val WEBSITE_URL = "https://kinioto-anime.com/en/"
+private const val DISCORD_URL = "https://discord.gg/jstD5Xfpen"
 private const val GITHUB_URL = "https://github.com/yukinaizanami"
 private const val INSTAGRAM_URL = "https://www.instagram.com/yukinaizanami"
 private const val BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/yukinaizanami"
@@ -222,6 +223,28 @@ fun AboutScreen(
                         "Buy me a coffee • yukinaizanami",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                FilledTonalButton(
+                    onClick = { uriHandler.openUri(DISCORD_URL) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.discord),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Pookify Support • Join Discord",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
                     )
                 }
             }

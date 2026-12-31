@@ -30,6 +30,8 @@ data class EQState(
     /** Soft anti-clip limiter & headphone crossfeed flags. */
     val limiterEnabled: Boolean = true,
     val crossfeedEnabled: Boolean = false,
+    /** Master Poweramp-style audio processing (DVC makeup, presence shelves, soft limiter). */
+    val powerampProcessing: Boolean = true,
     /** Live output driver & Signal-Path telemetry settings. */
     val outputMode: AudioOutputEngine.OutputMode = AudioOutputEngine.OutputMode.AUTO,
     val dspPrecision: AudioOutputEngine.DspPrecision = AudioOutputEngine.DspPrecision.FLOAT64,

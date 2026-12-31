@@ -71,6 +71,7 @@ fun AudioFidelityCard(
     toneTrebleDb: Double,
     limiterEnabled: Boolean,
     crossfeedEnabled: Boolean,
+    powerampProcessing: Boolean = true,
     dspPrecisionLabel: String,
     outputModeLabel: String,
     bassBoost: Int,
@@ -82,6 +83,7 @@ fun AudioFidelityCard(
     onTrebleKnobChange: (Float) -> Unit,
     onLimiterChange: (Boolean) -> Unit,
     onCrossfeedChange: (Boolean) -> Unit,
+    onPowerampProcessingChange: (Boolean) -> Unit = {},
     onBassBoostToggle: (Int) -> Unit,
     onVirtualizerToggle: (Int) -> Unit,
     onReverbToggle: (Int) -> Unit,
@@ -287,7 +289,8 @@ fun AudioFidelityCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // Compact toggles for Hi-Res 32-bit float, Preamp Limiter, Auto-EQ by Device
+            // Compact toggles for Poweramp DSP, Hi-Res 32-bit float, Preamp Limiter, Auto-EQ by Device
+            CompactAudioSwitch("Poweramp Audio Processing", powerampProcessing, onPowerampProcessingChange)
             CompactAudioSwitch("32-bit Float / Hi-Res DSP", hiResEnabled, onHiResChange)
             CompactAudioSwitch("Preamp Anti-Clip Limiter", limiterEnabled, onLimiterChange)
             CompactAudioSwitch("Auto-EQ per Output Device", autoEqDevice, onAutoEqDeviceChange)

@@ -49,10 +49,12 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         val stereoBalance: Double = 0.0,
         val bitExactBypass: Boolean = false,
         val float32Precision: Boolean = false,
+        val powerampProcessing: Boolean = false,
     ) {
         val hasActiveProcessing: Boolean
             get() = !bitExactBypass && (
-                abs(toneBassDb) > 0.05 ||
+                powerampProcessing ||
+                    abs(toneBassDb) > 0.05 ||
                     abs(toneTrebleDb) > 0.05 ||
                     crossfeedEnabled ||
                     abs(stereoWidth - 1.0) > 0.01 ||
@@ -95,6 +97,10 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         private const val TONE_BASS_HZ = 90.0
         private const val TONE_TREBLE_HZ = 10_000.0
         private const val TONE_Q = 0.707
+        private const val POWERAMP_MAKEUP_GAIN = 1.32 // +2.4 dB Poweramp DVC punch & headroom
+        private const val POWERAMP_BASS_PRESENCE_DB = 1.2
+        private const val POWERAMP_TREBLE_PRESENCE_DB = 1.2
+        private const val POWERAMP_STEREO_WIDTH = 1.08
         private const val LIMITER_KNEE = 0.88
         private const val LIMITER_HEADROOM = 1.0 - LIMITER_KNEE
         private const val CROSSFEED_CUTOFF_HZ = 700.0
@@ -140,7 +146,12 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     fun applyDspSettings(settings: DspSettings) {
         val prev = dspSettings
         dspSettings = settings
-        if (sampleRate > 0 && (prev.toneBassDb != settings.toneBassDb || prev.toneTrebleDb != settings.toneTrebleDb)) {
+        if (sampleRate > 0 && (
+                prev.toneBassDb != settings.toneBassDb ||
+                    prev.toneTrebleDb != settings.toneTrebleDb ||
+                    prev.powerampProcessing != settings.powerampProcessing
+                )
+        ) {
             createToneFilters(settings)
         }
     }
@@ -174,20 +185,22 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     private fun createToneFilters(settings: DspSettings) {
         if (sampleRate == 0) return
         val built = ArrayList<BiquadFilter>(2)
-        if (abs(settings.toneBassDb) > 0.05 && TONE_BASS_HZ < sampleRate / 2.0) {
+        val bassDb = (settings.toneBassDb + if (settings.powerampProcessing) POWERAMP_BASS_PRESENCE_DB else 0.0).coerceIn(-12.0, 14.0)
+        val trebleDb = (settings.toneTrebleDb + if (settings.powerampProcessing) POWERAMP_TREBLE_PRESENCE_DB else 0.0).coerceIn(-12.0, 14.0)
+        if (abs(bassDb) > 0.05 && TONE_BASS_HZ < sampleRate / 2.0) {
             built += BiquadFilter(
                 sampleRate = sampleRate,
                 frequency = TONE_BASS_HZ,
-                gain = settings.toneBassDb.coerceIn(-12.0, 12.0),
+                gain = bassDb,
                 q = TONE_Q,
                 filterType = FilterType.LSC,
             )
         }
-        if (abs(settings.toneTrebleDb) > 0.05 && TONE_TREBLE_HZ < sampleRate / 2.0) {
+        if (abs(trebleDb) > 0.05 && TONE_TREBLE_HZ < sampleRate / 2.0) {
             built += BiquadFilter(
                 sampleRate = sampleRate,
                 frequency = TONE_TREBLE_HZ,
-                gain = settings.toneTrebleDb.coerceIn(-12.0, 12.0),
+                gain = trebleDb,
                 q = TONE_Q,
                 filterType = FilterType.HSC,
             )
@@ -331,15 +344,17 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         val frameCount = input.remaining() / (bps * channelCount)
         val activeEq = if (eqActive) filters else emptyList()
         val activeTone = toneFilters
-        val preamp = if (!settings.bitExactBypass && equalizerEnabled) preampGain else 1.0
-        val width = settings.stereoWidth.coerceIn(0.0, 2.0)
+        val basePreamp = if (!settings.bitExactBypass && equalizerEnabled) preampGain else 1.0
+        val preamp = basePreamp * if (!settings.bitExactBypass && settings.powerampProcessing) POWERAMP_MAKEUP_GAIN else 1.0
+        val rawWidth = settings.stereoWidth.coerceIn(0.0, 2.0)
+        val width = if (!settings.bitExactBypass && settings.powerampProcessing && abs(rawWidth - 1.0) <= 0.01) POWERAMP_STEREO_WIDTH else rawWidth
         val balance = settings.stereoBalance.coerceIn(-1.0, 1.0)
         val leftBalGain = (1.0 - balance).coerceIn(0.0, 1.0)
         val rightBalGain = (1.0 + balance).coerceIn(0.0, 1.0)
         val useWidth = abs(width - 1.0) > 0.01
         val useBalance = abs(balance) > 0.01
         val useCrossfeed = settings.crossfeedEnabled
-        val useLimiter = settings.limiterEnabled
+        val useLimiter = settings.limiterEnabled || settings.powerampProcessing
 
         repeat(frameCount) {
             if (channelCount == 1) {

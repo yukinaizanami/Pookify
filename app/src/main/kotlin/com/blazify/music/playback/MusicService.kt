@@ -137,6 +137,7 @@ import com.blazify.music.constants.CrossfadeGaplessKey
 import com.blazify.music.constants.CrossfeedEnabledKey
 import com.blazify.music.constants.HiResFloatOutputKey
 import com.blazify.music.constants.PreampLimiterEnabledKey
+import com.blazify.music.constants.PowerampDspEnabledKey
 import com.blazify.music.constants.StereoBalanceKey
 import com.blazify.music.constants.StereoWidthKey
 import com.blazify.music.constants.ToneBassDbKey
@@ -1397,6 +1398,7 @@ class MusicService :
                     stereoBalance = (prefs[StereoBalanceKey] ?: 0f).toDouble().coerceIn(-1.0, 1.0),
                     bitExactBypass = bypassDsp,
                     float32Precision = dspPrecision == AudioOutputEngine.DspPrecision.FLOAT32,
+                    powerampProcessing = !bypassDsp && (prefs[PowerampDspEnabledKey] ?: true),
                 )
             }
             .distinctUntilChanged()

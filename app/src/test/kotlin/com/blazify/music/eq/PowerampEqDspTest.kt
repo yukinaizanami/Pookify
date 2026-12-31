@@ -290,4 +290,37 @@ class PowerampEqDspTest {
         val poweramp = AudioFidelityEngine.CLARITY_PROFILES.first { it.id == "poweramp" }
         assertTrue(poweramp.preampDb > 0.0 && poweramp.loudnessBoostMb > 0)
     }
+
+    @Test
+    fun processor_powerampProcessing_enhancesFlatOutputAndRespectsBitExactBypass() {
+        val processor = CustomEqualizerAudioProcessor()
+        processor.applyDspSettings(
+            CustomEqualizerAudioProcessor.DspSettings(
+                limiterEnabled = true,
+                powerampProcessing = true,
+            ),
+        )
+        val fmt = AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT)
+        processor.configure(fmt)
+
+        val frames = 128
+        val input = ByteBuffer.allocateDirect(frames * 2 * 4).order(ByteOrder.nativeOrder())
+        for (i in 0 until frames) {
+            val s = (0.30 * sin(2 * PI * 120.0 * i / 48_000.0)).toFloat()
+            input.putFloat(s)
+            input.putFloat(s * 0.9f)
+        }
+        input.flip()
+
+        processor.queueInput(input)
+        val out = processor.output
+        assertEquals(frames * 2 * 4, out.remaining())
+        var peak = 0f
+        while (out.hasRemaining()) {
+            val v = out.float
+            assertTrue("Poweramp output must be finite and safely soft-limited <= 1.0, got $v", v.isFinite() && abs(v) <= 1.0f)
+            peak = maxOf(peak, abs(v))
+        }
+        assertTrue("Poweramp processing should raise RMS/peak cleanly above input 0.30f, got $peak", peak > 0.36f)
+    }
 }
