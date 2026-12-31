@@ -159,7 +159,7 @@ fun DiscordSettings(
     val (useSpotifyMeta, onUseSpotifyMetaChange) = rememberPreference(DiscordUseSpotifyMetaKey, false)
     val (showSpotifyId, onShowSpotifyIdChange) = rememberPreference(DiscordShowSpotifyIdKey, false)
     val (showWhenPaused, onShowWhenPausedChange) = rememberPreference(DiscordShowWhenPausedKey, false)
-    val (listenPlatform, onListenPlatformChange) = rememberPreference(DiscordListenPlatformKey, "ytmusic")
+    val (listenPlatform, onListenPlatformChange) = rememberPreference(DiscordListenPlatformKey, "pookify")
     var showSpotifyLinkDialog by remember { mutableStateOf(false) }
     var showListenPlatformDialog by remember { mutableStateOf(false) }
     var showCustomAppIdDialog by remember { mutableStateOf(false) }
@@ -736,7 +736,8 @@ fun DiscordSettings(
                                     "spotify" -> "Listen on Spotify"
                                     "both" -> "Both (YouTube Music + Spotify)"
                                     "applemusic" -> "Listen on Apple Music"
-                                    else -> "Listen on YouTube Music"
+                                    "ytmusic" -> "Listen on YouTube Music"
+                                    else -> "Play on Pookify (Opens Pookify / GitHub)"
                                 },
                             )
                         },
@@ -1094,13 +1095,14 @@ fun DiscordSettings(
             },
             title = "Listen Button Platform",
             current = listenPlatform,
-            values = listOf("ytmusic", "spotify", "both", "applemusic"),
+            values = listOf("pookify", "ytmusic", "spotify", "both", "applemusic"),
             valueText = {
                 when (it) {
                     "spotify" -> "Listen on Spotify"
                     "both" -> "Both (YouTube Music + Spotify)"
                     "applemusic" -> "Listen on Apple Music"
-                    else -> "Listen on YouTube Music"
+                    "ytmusic" -> "Listen on YouTube Music"
+                    else -> "Play on Pookify (Opens Pookify / GitHub)"
                 }
             },
         )
@@ -1364,7 +1366,7 @@ fun RichPresence(
     appleMusicUrl: String = "",
     useSpotifyMeta: Boolean = false,
     showSpotifyId: Boolean = false,
-    listenPlatform: String = "ytmusic",
+    listenPlatform: String = "pookify",
 ) {
     val context = LocalContext.current
 
@@ -1379,18 +1381,28 @@ fun RichPresence(
     val isBothPlatforms = listenPlatform == "both"
     val previewPlatform = when {
         listenPlatform == "applemusic" -> "applemusic"
-        listenPlatform == "spotify" || (!isBothPlatforms && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
-        else -> "ytmusic"
+        listenPlatform == "spotify" || (!isBothPlatforms && listenPlatform != "pookify" && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+        listenPlatform == "ytmusic" || isBothPlatforms -> "ytmusic"
+        else -> "pookify"
     }
     val previewDefaultLabel = when (previewPlatform) {
         "spotify" -> "Listen on Spotify"
         "applemusic" -> "Listen on Apple Music"
+        "ytmusic" -> "Listen on YouTube Music"
         else -> DiscordDefaults.BUTTON1_LABEL
+    }
+    val encodedTitle = java.net.URLEncoder.encode(previewSongTitle.trim(), "UTF-8")
+    val encodedArtist = java.net.URLEncoder.encode(previewArtistName.trim(), "UTF-8")
+    val pookifyPreviewUrl = if (song?.song?.isLocal == false && previewSongId.length == 11) {
+        "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?v=$previewSongId&t=$encodedTitle&a=$encodedArtist"
+    } else {
+        "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=$encodedQuery&t=$encodedTitle&a=$encodedArtist"
     }
     val previewDefaultUrl = when (previewPlatform) {
         "spotify" -> spotifyFallback
         "applemusic" -> appleMusicUrl.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/search?term=$encodedQuery"
-        else -> if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
+        "ytmusic" -> if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
+        else -> pookifyPreviewUrl
     }
     val previewDefaultBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
     val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else DiscordDefaults.BUTTON2_URL

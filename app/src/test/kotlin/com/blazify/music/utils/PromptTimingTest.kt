@@ -41,12 +41,9 @@ class PromptTimingTest {
     }
 
     @Test
-    fun starAsksTenDaysThenAMonthAfterTheVersionOpenedThenStops() {
-        assertFalse(StarPrompt.isDue(t0 + 9 * day, t0, 0))
-        assertTrue(StarPrompt.isDue(t0 + 10 * day, t0, 0))
-        assertFalse(StarPrompt.isDue(t0 + 29 * day, t0, 1))
-        assertTrue(StarPrompt.isDue(t0 + 30 * day, t0, 1))
-        assertFalse(StarPrompt.isDue(t0 + 365 * day, t0, 2))
-        assertEquals(listOf(10L, 30L), StarPrompt.ASK_DAYS)
+    fun starAsksOnceOnFirstInstallThenStopsForever() {
+        assertTrue(StarPrompt.isDue(t0, t0, 0))
+        assertFalse(StarPrompt.isDue(t0 + 365 * day, t0, 1))
+        assertEquals(listOf(0L), StarPrompt.ASK_DAYS)
     }
 }

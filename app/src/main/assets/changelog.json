@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.16",
+    "versionName": "0.0.16",
+    "releaseDate": "2026-12-31T13:15:00Z",
+    "description": "## Highlights\n- **Play on Pookify (Discord Rich Presence + Smart GitHub Redirect):** Clicking **Play on Pookify** in Discord opens `https://yukinaizanami.github.io/pookify/play.html` — automatically launching the exact song in Pookify (via `pookify://play` or App Links), and redirecting users without Pookify straight to GitHub (`github.com/yukinaizanami/Pookify`).\n- **First-Install-Only GitHub Rating Prompt:** Asks once for a GitHub star on first install only and never repeats on later launches or updates."
+  },
+  {
     "tagName": "v0.0.15",
     "versionName": "0.0.15",
     "releaseDate": "2026-12-31T12:48:00Z",

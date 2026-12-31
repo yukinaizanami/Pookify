@@ -5224,7 +5224,7 @@ class MusicService :
         val btn2Url = dataStore.get(DiscordButton2UrlKey, DiscordDefaults.BUTTON2_URL)
         val useSpotifyMeta = dataStore.get(DiscordUseSpotifyMetaKey, false)
         val showSpotifyId = dataStore.get(DiscordShowSpotifyIdKey, false)
-        val listenPlatform = dataStore.get(DiscordListenPlatformKey, "ytmusic")
+        val listenPlatform = dataStore.get(DiscordListenPlatformKey, "pookify")
         SpotifyTrackCache.init(this@MusicService)
         val spotifyMeta = SpotifyTrackCache.get(song.song.id, artistName, song.song.title)
         val spotifyId = spotifyMeta?.spotifyId.orEmpty()

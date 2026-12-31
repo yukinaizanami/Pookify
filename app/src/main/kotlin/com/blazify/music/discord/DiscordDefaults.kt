@@ -3,11 +3,12 @@ package com.blazify.music.discord
 object DiscordDefaults {
     const val YOUTUBE_WATCH_URL = "https://music.youtube.com/watch?v="
     const val SPOTIFY_TRACK_URL = "https://open.spotify.com/track/"
+    const val POOKIFY_PLAY_BASE_URL = "https://yukinaizanami.github.io/pookify/play.html"
 
-    const val BUTTON1_LABEL = "Listen on YouTube Music"
-    const val BUTTON1_URL_TEMPLATE = "https://music.youtube.com/watch?v={song.id}"
+    const val BUTTON1_LABEL = "Play on Pookify"
+    const val BUTTON1_URL_TEMPLATE = "https://yukinaizanami.github.io/pookify/play.html?v={song.id}"
 
-    const val BUTTON2_LABEL = "Visit Pookify"
+    const val BUTTON2_LABEL = "Get Pookify"
     const val BUTTON2_URL = "https://github.com/yukinaizanami/Pookify"
 
     const val STATE_TEMPLATE = "{artist.name}"

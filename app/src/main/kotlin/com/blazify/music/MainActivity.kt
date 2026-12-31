@@ -1871,7 +1871,12 @@ class MainActivity : ComponentActivity() {
     private fun isPlayLink(intent: Intent?): Boolean {
         val uri = intent?.data ?: intent?.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return false
         val path = uri.pathSegments.firstOrNull()
+        val isPookifyPlay =
+            (uri.scheme.equals("pookify", ignoreCase = true) || uri.scheme.equals("blazify", ignoreCase = true)) &&
+                uri.host.equals("play", ignoreCase = true) ||
+                uri.pathSegments.any { it.equals("play", ignoreCase = true) || it.equals("play.html", ignoreCase = true) }
         return when {
+            isPookifyPlay -> true
             uri.pathSegments.any { it.equals("listen", ignoreCase = true) } -> false
             path in setOf("playlist", "browse", "channel", "c", "search") -> false
             path == "watch" -> uri.getQueryParameter("v") != null || uri.getQueryParameter("list") != null
@@ -1891,6 +1896,42 @@ class MainActivity : ComponentActivity() {
 
         PlaylistLink.parse(uri)?.let { shared ->
             sharedPlaylist = shared
+            return
+        }
+
+        val isPookifyPlay =
+            ((uri.scheme.equals("pookify", ignoreCase = true) || uri.scheme.equals("blazify", ignoreCase = true)) &&
+                uri.host.equals("play", ignoreCase = true)) ||
+                uri.pathSegments.any { it.equals("play", ignoreCase = true) || it.equals("play.html", ignoreCase = true) }
+        if (isPookifyPlay) {
+            val vParam = uri.getQueryParameter("v")?.trim()?.takeIf { it.length == 11 }
+            val tParam = uri.getQueryParameter("t")?.trim().orEmpty()
+            val aParam = uri.getQueryParameter("a")?.trim().orEmpty()
+            val qParam = uri.getQueryParameter("q")?.trim().orEmpty().ifBlank { "$aParam $tParam".trim() }
+            coroutineScope.launch(Dispatchers.IO) {
+                val resolvedId = vParam ?: if (qParam.isNotBlank()) {
+                    YouTube.search(qParam, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
+                        ?.filterIsInstance<com.blazify.innertube.models.SongItem>()
+                        ?.firstOrNull()?.id
+                } else {
+                    null
+                }
+                if (!resolvedId.isNullOrBlank()) {
+                    val first = YouTube.queue(listOf(resolvedId), null).getOrNull()?.firstOrNull()
+                    withContext(Dispatchers.Main) {
+                        awaitPlayerConnection()?.playQueue(
+                            YouTubeQueue(
+                                WatchEndpoint(videoId = first?.id ?: resolvedId, playlistId = null),
+                                first?.toMediaMetadata(),
+                            ),
+                        )
+                    }
+                } else if (qParam.isNotBlank()) {
+                    withContext(Dispatchers.Main) {
+                        navController.navigate(SearchRoutes.resultRoute(qParam))
+                    }
+                }
+            }
             return
         }
 

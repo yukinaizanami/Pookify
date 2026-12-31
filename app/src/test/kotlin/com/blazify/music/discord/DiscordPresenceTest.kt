@@ -263,5 +263,21 @@ class DiscordPresenceTest {
         )
         assertEquals("https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8", withSpotifyId.button1Url)
         assertEquals("https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8", withSpotifyId.button2Url)
+
+        val pookifyBtn = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "Rick Astley",
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "Never Gonna Give You Up",
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = false,
+            listenPlatform = "pookify",
+        )
+        assertEquals("Play on Pookify", pookifyBtn.button1Label)
+        assertTrue(pookifyBtn.button1Url!!.startsWith("https://yukinaizanami.github.io/pookify/play.html?v=dQw4w9WgXcQ"))
+        assertEquals("Get Pookify", pookifyBtn.button2Label)
+        assertEquals("https://github.com/yukinaizanami/Pookify", pookifyBtn.button2Url)
     }
 }

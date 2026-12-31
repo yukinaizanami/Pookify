@@ -32,7 +32,7 @@ object DiscordActivityBuilder {
         spotifyName: String = "",
         useSpotifyMeta: Boolean = false,
         showSpotifyId: Boolean = false,
-        listenPlatform: String = "ytmusic",
+        listenPlatform: String = "pookify",
         appleMusicUrl: String = "",
         isPlaying: Boolean = true,
     ): DiscordActivity {
@@ -45,8 +45,15 @@ object DiscordActivityBuilder {
         val displayTitle = if (useSpotifyMeta && spotifyName.isNotBlank()) spotifyName else songTitle
         val cleanQuery = SpotifyTrackCache.cleanTrackQuery(artistName, displayTitle)
         val encodedQuery = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8.name())
+        val encodedTitle = URLEncoder.encode(displayTitle.trim(), StandardCharsets.UTF_8.name())
+        val encodedArtistParam = URLEncoder.encode(artistName.trim(), StandardCharsets.UTF_8.name())
         val hasValidYtId = !song.song.isLocal && song.song.id.length == 11 &&
             !song.song.id.startsWith("LOCAL_")
+        val pookifyPlayUrl = if (hasValidYtId) {
+            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?v=${song.song.id}&t=$encodedTitle&a=$encodedArtistParam"
+        } else {
+            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=$encodedQuery&t=$encodedTitle&a=$encodedArtistParam"
+        }
         val ytUrl = if (hasValidYtId) {
             "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.song.id}"
         } else {
@@ -65,7 +72,7 @@ object DiscordActivityBuilder {
             ?: "https://music.apple.com/search?term=$encodedQuery"
         val artistTargetUrl = when {
             listenPlatform == "applemusic" -> "https://music.apple.com/search?term=$encodedArtist"
-            listenPlatform == "spotify" || (useSpotifyMeta && spotifyId.isNotBlank()) ->
+            listenPlatform == "spotify" || (listenPlatform != "pookify" && useSpotifyMeta && spotifyId.isNotBlank()) ->
                 SpotifyTrackCache.encodeSpotifySearchUrl(artistName, "")
             else -> "https://music.youtube.com/search?q=$encodedArtist"
         }
@@ -73,18 +80,21 @@ object DiscordActivityBuilder {
         val isBothPlatforms = listenPlatform == "both"
         val effectivePlatform = when {
             listenPlatform == "applemusic" -> "applemusic"
-            listenPlatform == "spotify" || (!isBothPlatforms && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
-            else -> "ytmusic"
+            listenPlatform == "spotify" || (!isBothPlatforms && listenPlatform != "pookify" && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+            listenPlatform == "ytmusic" || isBothPlatforms -> "ytmusic"
+            else -> "pookify"
         }
         val fallbackBtn1Label = when (effectivePlatform) {
             "spotify" -> "Listen on Spotify"
             "applemusic" -> "Listen on Apple Music"
+            "ytmusic" -> "Listen on YouTube Music"
             else -> DiscordDefaults.BUTTON1_LABEL
         }
         val fallbackBtn1Url = when (effectivePlatform) {
             "spotify" -> spotifyUrl
             "applemusic" -> appleMusicResolvedUrl
-            else -> ytUrl
+            "ytmusic" -> ytUrl
+            else -> pookifyPlayUrl
         }
         val fallbackBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
         val fallbackBtn2Url = if (isBothPlatforms) spotifyUrl else DiscordDefaults.BUTTON2_URL
@@ -105,7 +115,7 @@ object DiscordActivityBuilder {
             }
             renderedBtn1Label = if (btn1Enabled) {
                 val usePlatformDefaultLabel = btn1Label.isBlank() ||
-                    (btn1Label == DiscordDefaults.BUTTON1_LABEL && effectivePlatform != "ytmusic")
+                    (btn1Label == DiscordDefaults.BUTTON1_LABEL && effectivePlatform != "pookify")
                 if (usePlatformDefaultLabel) {
                     fallbackBtn1Label
                 } else {
@@ -117,7 +127,8 @@ object DiscordActivityBuilder {
             } else null
             renderedBtn1Url = if (btn1Enabled) {
                 val usePlatformDefaultUrl = btn1Url.isBlank() ||
-                    (btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE && effectivePlatform != "ytmusic")
+                    (btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE && effectivePlatform != "pookify") ||
+                    (effectivePlatform == "pookify" && btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE)
                 if (usePlatformDefaultUrl) {
                     fallbackBtn1Url
                 } else {
