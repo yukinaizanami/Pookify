@@ -71,7 +71,6 @@ import androidx.core.net.toUri
 import androidx.navigation.NavController
 import androidx.compose.ui.graphics.toArgb
 import com.blazify.music.BuildConfig
-import com.blazify.music.LocalChangelogState
 import com.blazify.music.LocalPlayerAwareWindowInsets
 import com.blazify.music.R
 import com.blazify.music.constants.AccountNameKey
@@ -84,7 +83,6 @@ import com.blazify.music.constants.SelectedThemeColorKey
 import com.blazify.music.ui.theme.BlazeThemeColor
 import com.blazify.music.ui.theme.DefaultThemeColor
 import com.blazify.music.ui.component.IconButton
-import com.blazify.music.ui.component.ReleaseNotesCard
 import com.blazify.music.utils.Updater
 import com.blazify.music.ui.utils.backToMain
 import com.blazify.music.utils.rememberEnumPreference
@@ -119,7 +117,6 @@ fun SettingsScreen(
             false
         }
     }
-    val showChangelog = LocalChangelogState.current
     var showBugReport by remember { mutableStateOf(false) }
     // Newer, not merely different. An inequality also fires when this build is
     // ahead of the last published one — which is every development build, and
@@ -213,9 +210,6 @@ fun SettingsScreen(
             add(SettingRow(R.drawable.celebration, stringResource(R.string.whats_new), stringResource(R.string.hint_whats_new)) {
                 navController.navigate("settings/whats_new")
             })
-            add(SettingRow(R.drawable.newspaper, stringResource(R.string.changelog), stringResource(R.string.hint_changelog)) {
-                showChangelog.value = true
-            })
             add(SettingRow(R.drawable.bug_report, stringResource(R.string.report_problem), stringResource(R.string.hint_report_problem)) {
                 showBugReport = true
             })
@@ -303,11 +297,6 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
-
-        if (hasUpdate) {
-            Spacer(Modifier.height(18.dp))
-            ReleaseNotesCard()
         }
 
         Spacer(Modifier.height(24.dp))

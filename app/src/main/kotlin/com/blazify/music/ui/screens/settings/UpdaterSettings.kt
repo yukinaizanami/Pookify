@@ -74,8 +74,6 @@ fun UpdaterScreen(
     var latestRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var checkedOnce by remember { mutableStateOf(false) }
-    var showChangelog by remember { mutableStateOf(false) }
-    var changelogContent by remember { mutableStateOf<String?>(null) }
     var checkError by remember { mutableStateOf<String?>(null) }
     val failedToCheckUpdatesTemplate = stringResource(R.string.failed_to_check_updates)
 
@@ -92,7 +90,6 @@ fun UpdaterScreen(
                         if (releaseInfo != null) {
                             latestVersion = releaseInfo.versionName
                             updateAvailable = hasUpdate
-                            changelogContent = releaseInfo.description
                             latestRelease = releaseInfo
                         }
                         checkedOnce = true
@@ -110,7 +107,6 @@ fun UpdaterScreen(
         latestVersion = null
         latestRelease = null
         updateAvailable = false
-        changelogContent = null
         checkedOnce = false
         checkError = null
     }
@@ -272,31 +268,6 @@ fun UpdaterScreen(
                         .padding(horizontal = 16.dp),
             ) {
                 Text(stringResource(R.string.update_download))
-            }
-        }
-
-        if (updateAvailable && latestVersion != null) {
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = { showChangelog = !showChangelog },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-            ) {
-                Text(if (showChangelog) stringResource(R.string.hide_changelog) else stringResource(R.string.view_changelog))
-            }
-
-            if (showChangelog && changelogContent != null) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = changelogContent!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                )
             }
         }
 

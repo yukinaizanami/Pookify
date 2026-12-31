@@ -53,7 +53,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import com.blazify.music.BuildConfig
-import com.blazify.music.LocalChangelogState
 import com.blazify.music.LocalPlayerAwareWindowInsets
 import com.blazify.music.R
 import com.blazify.music.whatsnew.FeatureEntry
@@ -66,8 +65,8 @@ private val MaxPageWidth = 600.dp
 private const val PLAYING_AT_ONCE = 2
 
 /**
- * The What's new page: the new features first, then Blazify's main features, then the full
- * release notes. The same page opens full screen after an update ([WhatsNewDialog]) and from
+ * The What's new page: the new features first, then Pookify's main features.
+ * The same page opens full screen after an update ([WhatsNewDialog]) and from
  * Settings ([WhatsNewScreen]).
  */
 @Composable
@@ -75,7 +74,6 @@ fun WhatsNewPage(
     version: String,
     newEntries: List<FeatureEntry>,
     onClose: () -> Unit,
-    onOpenReleaseNotes: () -> Unit,
     windowInsets: WindowInsets,
     modifier: Modifier = Modifier,
     onPreviewPopup: (() -> Unit)? = null,
@@ -148,11 +146,6 @@ fun WhatsNewPage(
                 }
             }
 
-            item(key = "release_notes", contentType = "release_notes") {
-                TextButton(onClick = onOpenReleaseNotes) {
-                    Text(stringResource(R.string.whats_new_release_notes))
-                }
-            }
             if (onPreviewPopup != null) {
                 item(key = "preview_popup", contentType = "preview_popup") {
                     TextButton(onClick = onPreviewPopup) {
@@ -169,7 +162,6 @@ fun WhatsNewPage(
 fun WhatsNewDialog(
     newEntries: List<FeatureEntry>,
     onDismiss: () -> Unit,
-    onOpenReleaseNotes: () -> Unit,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -179,7 +171,6 @@ fun WhatsNewDialog(
             version = BuildConfig.VERSION_NAME,
             newEntries = newEntries,
             onClose = onDismiss,
-            onOpenReleaseNotes = onOpenReleaseNotes,
             windowInsets = WindowInsets.safeDrawing,
         )
     }
@@ -192,7 +183,6 @@ fun WhatsNewDialog(
  */
 @Composable
 fun WhatsNewScreen(navController: NavController) {
-    val showChangelog = LocalChangelogState.current
     val entries =
         remember {
             if (BuildConfig.DEBUG) {
@@ -212,7 +202,6 @@ fun WhatsNewScreen(navController: NavController) {
         version = version,
         newEntries = entries,
         onClose = { navController.navigateUp() },
-        onOpenReleaseNotes = { showChangelog.value = true },
         // The shared insets keep room at the top for the app's title bar, which other screens
         // draw there. This page has its own title row, so it keeps clear of the status bar only.
         windowInsets =

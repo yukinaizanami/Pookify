@@ -72,6 +72,8 @@ import java.util.Locale
 
 private const val WEBSITE_URL = "https://kinioto-anime.com/en/"
 private const val GITHUB_URL = "https://github.com/yukinaizanami"
+private const val DESKTOP_URL = "https://github.com/yukinaizanami/Pookify-Desktop"
+private const val DISCORD_URL = "https://discord.gg/jstD5Xfpen"
 private const val INSTAGRAM_URL = "https://www.instagram.com/yukinaizanami"
 private const val BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/yukinaizanami"
 private const val LICENSE_URL = "https://github.com/yukinaizanami/Pookify/blob/main/LICENSE"
@@ -182,9 +184,9 @@ fun AboutScreen(
                 // Socials
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    SocialButton(Modifier.weight(1f), R.drawable.language, stringResource(R.string.social_website)) { uriHandler.openUri(WEBSITE_URL) }
+                    SocialButton(Modifier.weight(1f), R.drawable.discord, "Discord Support") { uriHandler.openUri(DISCORD_URL) }
                     SocialButton(Modifier.weight(1f), R.drawable.github, "GitHub") { uriHandler.openUri(GITHUB_URL) }
                     SocialButton(Modifier.weight(1f), R.drawable.instagram, "@yukinaizanami") { uriHandler.openUri(INSTAGRAM_URL) }
                 }
@@ -193,7 +195,7 @@ fun AboutScreen(
 
                 // About me
                 Text(
-                    text = "Pookify is built and maintained by Yukina Izanami — a Sakura-themed music player with Poweramp-inspired audio controls (Fidelity Score, Bass/Treble knobs, Hi-Res DSP), legal local FLAC mode, Spotify playlist import, fixed YouTube login, and Discord Rich Presence with Spotify Song ID & Name.\n\nInstagram: @yukinaizanami  •  Website: kinioto-anime.com/en/\nSupport: buymeacoffee.com/yukinaizanami",
+                    text = "Pookify is built and maintained by Yukina Izanami — a Sakura-themed music player with Poweramp-inspired 32-band EQ & audio controls (Fidelity & SP Score, Bass/Treble knobs, Hi-Res USB DAC), legal local FLAC mode, Spotify ID recognition & playlist import, fixed YouTube login, and Discord Rich Presence.\n\nPookify Support (Discord): discord.gg/jstD5Xfpen\nDesktop App (Linux/Win/macOS): github.com/yukinaizanami/Pookify-Desktop\nInstagram: @yukinaizanami  •  Website: kinioto-anime.com/en/",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp,
@@ -202,7 +204,7 @@ fun AboutScreen(
                 Spacer(Modifier.height(18.dp))
 
                 Button(
-                    onClick = { uriHandler.openUri(BUY_ME_A_COFFEE_URL) },
+                    onClick = { uriHandler.openUri(DISCORD_URL) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -213,15 +215,59 @@ fun AboutScreen(
                     ),
                 ) {
                     Icon(
-                        painterResource(R.drawable.buymeacoffee),
+                        painterResource(R.drawable.discord),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "Buy me a coffee • yukinaizanami",
+                        "Pookify Support • Join Discord",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                FilledTonalButton(
+                    onClick = { uriHandler.openUri(BUY_ME_A_COFFEE_URL) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.buymeacoffee),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Buy me a coffee • yukinaizanami",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                FilledTonalButton(
+                    onClick = { uriHandler.openUri(DESKTOP_URL) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.github),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Pookify Desktop (DMG • EXE • AppImage)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
                     )
                 }
 

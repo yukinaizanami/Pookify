@@ -216,7 +216,6 @@ import com.blazify.music.ui.player.BottomSheetPlayer
 import com.blazify.music.ui.screens.Screens
 import com.blazify.music.ui.screens.navigationBuilder
 import com.blazify.music.ui.component.UpdateDialog
-import com.blazify.music.ui.screens.settings.ChangelogScreen
 import com.blazify.music.ui.screens.whatsnew.WhatsNewPopup
 import com.blazify.music.whatsnew.WhatsNewCatalog
 import com.blazify.music.whatsnew.WhatsNewGate
@@ -731,8 +730,6 @@ class MainActivity : ComponentActivity() {
         val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, defaultValue = BlazeThemeColor.toArgb())
         val selectedThemeColor = Color(selectedThemeColorInt)
 
-        val showChangelog = rememberSaveable { mutableStateOf(false) }
-
         var themeColor by rememberSaveable(stateSaver = ColorSaver) {
             mutableStateOf(selectedThemeColor)
         }
@@ -852,10 +849,15 @@ class MainActivity : ComponentActivity() {
                     }
 
                 LaunchedEffect(Unit) {
-                    // Skip legacy upstream "What's New" tour & changelog popups on launch.
+                    // Skip legacy upstream onboarding/changelog popups, then check What's New once per update.
                     safeDataStoreEdit {
                         it[OnboardingCompletedKey] = true
                         it[LastSeenVersionKey] = BuildConfig.VERSION_NAME
+                    }
+                    val dueReleases = WhatsNewGate.check(this@MainActivity)
+                    val cards = WhatsNewCatalog.newEntries(dueReleases)
+                    if (cards.isNotEmpty()) {
+                        whatsNewIds = cards.joinToString(",") { it.id }
                     }
                 }
 
@@ -1230,12 +1232,7 @@ class MainActivity : ComponentActivity() {
                     LocalShimmerTheme provides ShimmerTheme,
                     LocalSyncUtils provides syncUtils,
                     LocalListenTogetherManager provides listenTogetherManager,
-                    LocalChangelogState provides showChangelog,
                 ) {
-                    if (showChangelog.value) {
-                        ChangelogScreen(onDismiss = { showChangelog.value = false })
-                    }
-
                     // On Home only, and never on top of an update being offered.
                     if (whatsNewCards.isNotEmpty() &&
                         offeredRelease.value == null &&
@@ -2033,5 +2030,4 @@ val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No 
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalListenTogetherManager = staticCompositionLocalOf<com.blazify.music.listentogether.ListenTogetherManager?> { null }
-val LocalChangelogState = staticCompositionLocalOf<MutableState<Boolean>> { error("No LocalChangelogState provided") }
 val LocalIsPlayerExpanded = compositionLocalOf { false }

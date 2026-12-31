@@ -1305,7 +1305,7 @@
     <string name="no_recommendations">No recommendations yet.</string>
     <!-- About page -->
     <string name="about_developer_role">Developer</string>
-    <string name="about_me_body">Pookify is customized and maintained by Yukina — a Sakura-themed music player with Poweramp-inspired audio controls, legal local FLAC mode, Spotify playlist import, fixed YouTube login, and Discord Rich Presence (Spotify Song ID &amp; Name). Website: kinioto-anime.com/en/ • Forked from Pookify (GPL-3.0).</string>
+    <string name="about_me_body">Pookify is customized and maintained by Yukina — a Sakura-themed music player with Poweramp-inspired audio controls, legal local FLAC mode, Spotify playlist import, fixed YouTube login, and Discord Rich Presence (Spotify Song ID &amp; Name). Support: discord.gg/jstD5Xfpen • Website: kinioto-anime.com/en/ • GPL-3.0.</string>
     <string name="buy_me_a_coffee">Buy me a coffee</string>
     <string name="coffee_dialog_subtitle">Scan the code to support Pookify</string>
     <string name="made_with_love">Made with 🌸 by Yukina • kinioto-anime.com/en/</string>
@@ -1640,8 +1640,12 @@
     <string name="whats_new_fidelity_sp_desc">Inspect genuine source Fidelity alongside live Signal Path Score — tracking 64-bit/32-bit Float DSP, USB DAC or Bluetooth routes, clock matching, and headroom.</string>
     <string name="whats_new_usb_dac_title"><annotation type="accent">USB DAC</annotation>, AAudio &amp; Hi-Res buffer</string>
     <string name="whats_new_usb_dac_desc">Choose AAudio Hi-Res, USB DAC Hardware Direct (Android 14+ bit-perfect), AudioTrack Hi-Res, target sample rate/bit depth, buffer size (20–250 ms), and DSP precision.</string>
-    <string name="whats_new_discord_spotify_title"><annotation type="accent">Discord</annotation> pause control, instant art &amp; Spotify</string>
-    <string name="whats_new_discord_spotify_desc">Pausing stops Discord status unless Show status when paused is enabled, album covers load without delay, and Listen on Spotify + Both buttons open cleanly.</string>
+    <string name="whats_new_discord_spotify_title"><annotation type="accent">Discord</annotation> pause control, instant art &amp; support</string>
+    <string name="whats_new_discord_spotify_desc">Pausing stops Discord status unless Show status when paused is enabled, album covers load without delay, Listen on Spotify + Both buttons open cleanly, and Pookify Support Discord is in About.</string>
+    <string name="whats_new_smart_recognition_title">Faster <annotation type="accent">progressive recognition</annotation></string>
+    <string name="whats_new_smart_recognition_desc">Matches songs in as little as 4.2s while still listening, with zero-allocation FFT tables, DC-offset filtering, auto-gain, and instant Spotify ID capture.</string>
+    <string name="whats_new_spotify_id_title">Automatic <annotation type="accent">Spotify ID</annotation> &amp; Open on Spotify</string>
+    <string name="whats_new_spotify_id_desc">Recognizes Spotify track IDs and metadata across MusicBrainz, Wikidata, and iTunes, supporting open.spotify.com/track/{spotify.id} and {song.id} with Open on Spotify in menus.</string>
     <string name="whats_new_manual_theme_title"><annotation type="accent">Manual #HEX theme</annotation> locks reliably</string>
     <string name="whats_new_manual_theme_desc">Choosing a manual colour code or palette locks your theme so changing songs never overrides it.</string>
     <string name="whats_new_any_lyrics_title">A video from <annotation type="accent">any lyrics</annotation></string>

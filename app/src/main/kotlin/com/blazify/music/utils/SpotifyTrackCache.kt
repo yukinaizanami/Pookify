@@ -12,6 +12,7 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -384,7 +385,14 @@ object SpotifyTrackCache {
     }
 
     fun remove(songId: String) {
-        if (memory.remove(songId) != null) schedulePersist()
+        val removed = memory.remove(songId)
+        if (removed != null) {
+            val key = normalizeMetaKey(removed.artists, removed.spotifyName)
+            if (key.isNotBlank() && normalizedIndex[key]?.spotifyId == removed.spotifyId) {
+                normalizedIndex.remove(key)
+            }
+            schedulePersist()
+        }
     }
 
     fun parseTrackId(input: String): String? {
@@ -415,6 +423,7 @@ object SpotifyTrackCache {
         val ctx = appContext ?: return
         if (!persistQueued.compareAndSet(false, true)) return
         ioScope.launch {
+            delay(250L)
             persistQueued.set(false)
             runCatching {
                 val snapshot = memory.toMap()

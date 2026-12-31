@@ -102,7 +102,7 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
-                version = "0.0.10",
+                version = "0.0.11",
                 entries =
                     listOf(
                         FeatureEntry(
@@ -127,6 +127,22 @@ object WhatsNewCatalog {
                             description = R.string.whats_new_usb_dac_desc,
                             demo = DemoId.TAP_ICON,
                             icon = R.drawable.tune,
+                            kind = FeatureKind.NEW,
+                        ),
+                        FeatureEntry(
+                            id = "smart_recognition",
+                            heading = R.string.whats_new_smart_recognition_title,
+                            description = R.string.whats_new_smart_recognition_desc,
+                            demo = DemoId.RECOGNITION,
+                            icon = R.drawable.sound_wave,
+                            kind = FeatureKind.IMPROVED,
+                        ),
+                        FeatureEntry(
+                            id = "spotify_id_linking",
+                            heading = R.string.whats_new_spotify_id_title,
+                            description = R.string.whats_new_spotify_id_desc,
+                            demo = DemoId.PLAYLIST_IMPORT,
+                            icon = R.drawable.link,
                             kind = FeatureKind.NEW,
                         ),
                         FeatureEntry(

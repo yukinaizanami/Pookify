@@ -4,8 +4,8 @@
 
 <h1 align="center">Pookify</h1>
 <p align="center">
-  Sakura-themed open-source music player for <strong>Android (.apk)</strong>, <strong>Linux (.AppImage)</strong> &amp; <strong>Windows (.exe)</strong><br />
-  By <strong>Yukina Izanami</strong> · <a href="https://github.com/yukinaizanami/Pookify">GitHub</a> · <a href="https://github.com/yukinaizanami/Pookify/releases">Releases</a> · <a href="https://www.instagram.com/yukinaizanami">@yukinaizanami</a> · <a href="https://kinioto-anime.com/en/">kinioto-anime.com/en/</a> · <a href="https://buymeacoffee.com/yukinaizanami">Buy Me a Coffee</a>
+  Sakura-themed open-source music player for <strong>Android (.apk)</strong> · Desktop builds available at <a href="https://github.com/yukinaizanami/Pookify-Desktop"><strong>Pookify-Desktop</strong></a><br />
+  By <strong>Yukina Izanami</strong> · <a href="https://discord.gg/jstD5Xfpen">Pookify Support (Discord)</a> · <a href="https://github.com/yukinaizanami/Pookify">GitHub</a> · <a href="https://github.com/yukinaizanami/Pookify/releases">Releases</a> · <a href="https://www.instagram.com/yukinaizanami">@yukinaizanami</a> · <a href="https://kinioto-anime.com/en/">kinioto-anime.com/en/</a> · <a href="https://buymeacoffee.com/yukinaizanami">Buy Me a Coffee</a>
 </p>
 
 ---
@@ -63,7 +63,9 @@ Output: `app/build/outputs/apk/foss/debug/app-foss-debug.apk`
 
 ## ☕ Support & Links
 
-- **GitHub:** [yukinaizanami/Pookify](https://github.com/yukinaizanami/Pookify)
+- **Pookify Support (Discord):** [discord.gg/jstD5Xfpen](https://discord.gg/jstD5Xfpen)
+- **GitHub (Android APK):** [yukinaizanami/Pookify](https://github.com/yukinaizanami/Pookify)
+- **GitHub (Desktop — DMG / EXE / AppImage / DEB / RPM / TAR.GZ):** [yukinaizanami/Pookify-Desktop](https://github.com/yukinaizanami/Pookify-Desktop)
 - **Releases:** [Download latest APK](https://github.com/yukinaizanami/Pookify/releases)
 - **Instagram:** [@yukinaizanami](https://www.instagram.com/yukinaizanami)
 - **Website:** [kinioto-anime.com/en/](https://kinioto-anime.com/en/)
