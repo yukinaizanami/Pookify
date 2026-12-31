@@ -184,11 +184,12 @@ fun AboutScreen(
                 // Socials
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SocialButton(Modifier.weight(1f), R.drawable.discord, "Discord Support") { uriHandler.openUri(DISCORD_URL) }
+                    SocialButton(Modifier.weight(1f), R.drawable.language, "Green Yuri") { uriHandler.openUri(WEBSITE_URL) }
+                    SocialButton(Modifier.weight(1f), R.drawable.discord, "Discord") { uriHandler.openUri(DISCORD_URL) }
                     SocialButton(Modifier.weight(1f), R.drawable.github, "GitHub") { uriHandler.openUri(GITHUB_URL) }
-                    SocialButton(Modifier.weight(1f), R.drawable.instagram, "@yukinaizanami") { uriHandler.openUri(INSTAGRAM_URL) }
+                    SocialButton(Modifier.weight(1f), R.drawable.instagram, "@yukina") { uriHandler.openUri(INSTAGRAM_URL) }
                 }
 
                 Spacer(Modifier.height(20.dp))
