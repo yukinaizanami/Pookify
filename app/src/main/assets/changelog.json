@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.22",
+    "versionName": "0.0.22",
+    "releaseDate": "2027-01-01T13:35:00Z",
+    "description": "## Highlights\n- **Discord App ID Button Fix:** Replaced the non-wrapping Login / Token Login / App ID button row with a responsive `FlowRow` and single-line text truncation so buttons never clip or leak past card borders on any screen width."
+  },
+  {
     "tagName": "v0.0.21",
     "versionName": "0.0.21",
     "releaseDate": "2027-01-01T11:45:00Z",

@@ -470,9 +470,10 @@ fun DiscordSettings(
                             .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (!isBusy) {
                             OutlinedButton(
@@ -504,17 +505,32 @@ fun DiscordSettings(
                                     }
                                 },
                             ) {
-                                Text(stringResource(R.string.action_login))
+                                Text(
+                                    text = stringResource(R.string.action_login),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             OutlinedButton(
                                 onClick = { showTokenLoginDialog = true },
                             ) {
-                                Text("Token Login")
+                                Text(
+                                    text = "Token Login",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             OutlinedButton(
                                 onClick = { showCustomAppIdDialog = true },
                             ) {
-                                Text(if (customAppIdDisplay.isBlank()) "App ID" else "Custom ID")
+                                Text(
+                                    text = if (customAppIdDisplay.isBlank()) "App ID" else "Custom ID",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }

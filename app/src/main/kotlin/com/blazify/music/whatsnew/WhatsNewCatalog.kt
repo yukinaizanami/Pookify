@@ -102,6 +102,20 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
+                version = "0.0.22",
+                entries =
+                    listOf(
+                        FeatureEntry(
+                            id = "discord_app_id_button_layout_fix",
+                            heading = R.string.whats_new_discord_appid_fix_title,
+                            description = R.string.whats_new_discord_appid_fix_desc,
+                            demo = DemoId.PLAYLIST_IMPORT,
+                            icon = R.drawable.discord,
+                            kind = FeatureKind.FIXED,
+                        ),
+                    ),
+            ),
+            WhatsNewRelease(
                 version = "0.0.21",
                 entries =
                     listOf(
