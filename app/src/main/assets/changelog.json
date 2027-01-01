@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.21",
+    "versionName": "0.0.21",
+    "releaseDate": "2027-01-01T11:45:00Z",
+    "description": "## Highlights\n- **Home Page Top-Left YT Profile Avatar:** Displays your logged-in YouTube profile photo right at the top-left button on Home instead of a generic contact icon.\n- **Direct Export Playlist Button on Playlist Pages:** Added a clear **Export Playlist** button right below Play / Shuffle / More on local, liked/downloaded, and online YouTube playlist screens (1-tap access to Spotify, Apple Music, YouTube, Tidal, Deezer, JioSaavn, QR & files)."
+  },
+  {
     "tagName": "v0.0.20",
     "versionName": "0.0.20",
     "releaseDate": "2027-01-01T10:30:00Z",

@@ -1552,6 +1552,41 @@ fun LocalPlaylistHeader(
                 }
             }
         }
+
+        if (songs.isNotEmpty()) {
+            var showDirectExport by remember { mutableStateOf(false) }
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                onClick = { showDirectExport = true },
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.share),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.export_playlist),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            if (showDirectExport) {
+                com.blazify.music.ui.menu.UniversalExportDialog(
+                    playlistName = playlist.playlist.name,
+                    tracks = com.blazify.music.utils.UniversalPlaylistExporter.fromPlaylistSongs(songs),
+                    onDismiss = { showDirectExport = false },
+                )
+            }
+        }
     }
 }
 

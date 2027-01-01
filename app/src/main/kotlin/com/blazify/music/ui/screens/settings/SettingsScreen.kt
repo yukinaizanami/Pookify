@@ -226,22 +226,6 @@ fun SettingsScreen(
                 })
             }
         },
-        "Developer" to listOf(
-            SettingRow(R.drawable.celebration, "Simulate Dec 1", "Force generateWrapped(currentYear) for Wrapped testing") {
-                scope.launch {
-                    val status = homeViewModel.wrappedManager.simulateDec1()
-                    val msg = if (status.isFullWrapped) {
-                        "Your ${status.year} Wrapped is Here! (${status.totalMinutesSoFar} min)"
-                    } else {
-                        "Simulated Dec 1: Not enough data (${status.songsListened}/30 songs)"
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                }
-            },
-            SettingRow(R.drawable.history, "Wrapped Archive & History", "Browse locked yearly Wrapped snapshots") {
-                navController.navigate("wrapped/history")
-            },
-        ),
     )
 
     Column(

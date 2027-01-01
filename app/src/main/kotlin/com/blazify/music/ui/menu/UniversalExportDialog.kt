@@ -212,7 +212,8 @@ fun UniversalExportDialog(
                         if (activeTarget == CrossShareTarget.YOUTUBE_MUSIC && youtubeBatches.isNotEmpty()) {
                             Button(
                                 onClick = {
-                                    openUrlInAppOrBrowser(context, youtubeBatches.first(), UniversalPlaylistExporter.nativeAndroidPackage(activeTarget))
+                                    // youtube.com/watch_videos builds a multi-track live queue in YouTube/Browser.
+                                    openUrlInAppOrBrowser(context, youtubeBatches.first(), null)
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -234,6 +235,16 @@ fun UniversalExportDialog(
                             ) {
                                 Text("Export \"$playlistName\" for ${activeTarget.label} (CSV)")
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                openPlaylistInOtherMusicApp(context, playlistName, resolvedTracks, activeTarget)
+                            },
+                            enabled = resolvedTracks.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Send / Open Playlist (.M3U8) in Music App")
                         }
 
                         UniversalPlaylistExporter.transferImporterUrl(activeTarget)?.let { importerUrl ->
@@ -440,6 +451,30 @@ fun UniversalExportDialog(
             }
         },
     )
+}
+
+private fun openPlaylistInOtherMusicApp(
+    context: Context,
+    playlistName: String,
+    tracks: List<ExportTrack>,
+    target: CrossShareTarget,
+) {
+    UniversalPlaylistExporter.exportToFile(context, playlistName, tracks, UniversalFileFormat.M3U8, target)
+        .onSuccess { file ->
+            val uri: Uri = getExportFileUri(context, file)
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, UniversalFileFormat.M3U8.mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(viewIntent, "Open playlist in music app")
+            val launched = runCatching { context.startActivity(chooser) }.isSuccess
+            if (!launched) {
+                exportAndShareFile(context, playlistName, tracks, UniversalFileFormat.M3U8, target)
+            }
+        }
+        .onFailure {
+            Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
+        }
 }
 
 private fun openUrlInAppOrBrowser(

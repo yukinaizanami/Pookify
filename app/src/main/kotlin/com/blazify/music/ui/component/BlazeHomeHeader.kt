@@ -8,6 +8,7 @@ package com.blazify.music.ui.component
 import com.blazify.music.utils.loadedBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -46,6 +47,7 @@ import com.blazify.music.LocalPlayerConnection
 import coil3.toBitmap
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.crossfade
 import coil3.imageLoader
 import androidx.palette.graphics.Palette
 import androidx.compose.ui.platform.LocalContext
@@ -110,6 +112,7 @@ private val SearchRowHeight = 52.dp
 @Composable
 fun BlazeHomeHeader(
     userName: String = stringResource(R.string.blaze_greeting_default_name),
+    accountImageUrl: String? = null,
     onAccountClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
@@ -147,12 +150,29 @@ fun BlazeHomeHeader(
                 .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
             IconButton(onClick = onAccountClick) {
-                Icon(
-                    painter = painterResource(R.drawable.person),
-                    contentDescription = stringResource(R.string.account),
-                    tint = iconTint,
-                    modifier = Modifier.size(28.dp),
-                )
+                if (!accountImageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(accountImageUrl)
+                            .crossfade(true)
+                            .build(),
+                        placeholder = painterResource(R.drawable.person),
+                        error = painterResource(R.drawable.person),
+                        contentDescription = stringResource(R.string.account),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, iconTint, CircleShape),
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.person),
+                        contentDescription = stringResource(R.string.account),
+                        tint = iconTint,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
             Row(
                 horizontalArrangement = Arrangement.Center,

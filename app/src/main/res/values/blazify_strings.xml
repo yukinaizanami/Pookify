@@ -1636,6 +1636,8 @@
 
     <string name="whats_new_poweramp_eq_title">Poweramp-style <annotation type="accent">32-band EQ</annotation> &amp; tone knobs</string>
     <string name="whats_new_poweramp_eq_desc">Switch between 10-band and 32-band ISO (16 Hz – 20 kHz) with dedicated Bass/Treble shelves, stereo width, L/R balance, headphone crossfeed, and anti-clip limiter.</string>
+    <string name="whats_new_home_avatar_export_title">Home <annotation type="accent">YT Profile Icon</annotation> &amp; 1-Tap <annotation type="accent">Export Button</annotation></string>
+    <string name="whats_new_home_avatar_export_desc">Shows your logged-in YouTube profile photo at the top-left of Home instead of a contact icon, and places a direct Export Playlist button right on every playlist page.</string>
     <string name="whats_new_guided_export_theme_title">Guided <annotation type="accent">App Export</annotation> &amp; <annotation type="accent">UI Opacity</annotation></string>
     <string name="whats_new_guided_export_theme_desc" formatted="false">Tap Export Playlist to pick Spotify, Apple Music, YouTube, Tidal, Deezer, or JioSaavn with automatic track matching and 1-tap transfer export, plus Custom UI Theme Styles, Surface #HEX tinting, and Card Opacity (45%–100%).</string>
     <string name="export_cross_share_desc">Cross-share to Spotify, Apple, Tidal, JioSaavn • CSV, M3U8, QR</string>

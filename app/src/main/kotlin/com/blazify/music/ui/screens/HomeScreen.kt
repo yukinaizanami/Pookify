@@ -1350,6 +1350,7 @@ fun HomeScreen(
                         // once we actually know who they are.
                         userName = accountName.trim().takeIf { it.isNotEmpty() && isLoggedIn }
                             ?: stringResource(R.string.blaze_greeting_default_name),
+                        accountImageUrl = url,
                         // Profile: the account sheet either way. Signed out, it
                         // is not an empty screen — it offers signing in, but also
                         // the token route, Blaze Together, integrations and
