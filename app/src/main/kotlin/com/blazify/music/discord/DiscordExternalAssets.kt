@@ -49,7 +49,9 @@ object DiscordExternalAssets {
         appId: String,
         token: String,
     ): Map<String, String> {
-        val valid = imageUrls.filter { it.isNotBlank() }.distinct()
+        val valid = imageUrls.filter {
+            it.startsWith("https://") || it.startsWith("http://") || it.startsWith("mp:")
+        }.distinct()
         if (valid.isEmpty()) return emptyMap()
 
         val result = LinkedHashMap<String, String>(valid.size)

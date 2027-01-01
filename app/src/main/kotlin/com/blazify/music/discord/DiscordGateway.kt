@@ -75,6 +75,12 @@ class DiscordGateway(
     @Volatile
     private var heartbeatJob: Job? = null
 
+    @Volatile
+    private var reconnectJob: Job? = null
+
+    @Volatile
+    private var closedByUser: Boolean = false
+
     private val lastAckAtMs = AtomicLong(0L)
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -84,6 +90,13 @@ class DiscordGateway(
         .build()
 
     suspend fun connect() {
+        closedByUser = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        connectInternal()
+    }
+
+    private suspend fun connectInternal() {
         val myId = webSocketIdCounter.incrementAndGet()
         activeWebSocketId = myId
         val openDeferred = CompletableDeferred<Unit>()
@@ -97,13 +110,19 @@ class DiscordGateway(
         } catch (e: Throwable) {
             Timber.tag(TAG).e(e, "connect: failed to open WS (id=%d)", myId)
             runCatching { ws.cancel() }
-            webSocket = null
+            if (webSocket === ws) {
+                webSocket = null
+            }
             throw e
         }
     }
 
     fun close(code: Int = 1000, reason: String? = null) {
         Timber.tag(TAG).i("close: code=%d, reason=%s", code, reason ?: "")
+        closedByUser = true
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempts = 0
         heartbeatJob?.cancel()
         heartbeatJob = null
         val ws = webSocket
@@ -209,6 +228,7 @@ class DiscordGateway(
                 Timber.tag(TAG).e(t, "onFailure: response=%s, wsId=%d", response?.code, wsId)
                 if (!openDeferred.isCompleted) {
                     openDeferred.completeExceptionally(t)
+                    return
                 }
                 externalScope.launch {
                     val code = response?.code ?: 4000
@@ -348,32 +368,45 @@ class DiscordGateway(
             }
             is ReconnectAction.Resume,
             is ReconnectAction.ReIdentify -> {
-                if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-                    Timber.tag(TAG).w("max reconnect attempts reached (%d), giving up", MAX_RECONNECT_ATTEMPTS)
-                    _events.emit(
-                        GatewayEvent.Disconnected(4000, "max reconnect attempts", remote = false),
-                    )
-                    return
-                }
-                reconnectAttempts++
-                val delay = if (code == 429) {
-                    val retryAfter = parseRetryAfter(reason)
-                    retryAfter.coerceAtLeast(60_000L)
-                } else {
-                    reconnectDelayMs(reconnectAttempts)
-                }
-                Timber.tag(TAG).i("handleClose: reconnecting in %dms (attempt %d, code=%d)", delay, reconnectAttempts, code)
-                delay(delay)
-                performReconnect(action)
+                scheduleReconnect(action, code, reason)
             }
         }
     }
 
+    private suspend fun scheduleReconnect(action: ReconnectAction, code: Int, reason: String) {
+        if (closedByUser) return
+        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+            Timber.tag(TAG).w("max reconnect attempts reached (%d), giving up", MAX_RECONNECT_ATTEMPTS)
+            _events.emit(
+                GatewayEvent.Disconnected(4000, "max reconnect attempts", remote = false),
+            )
+            return
+        }
+        reconnectAttempts++
+        val delayMs = if (code == 429) {
+            val retryAfter = parseRetryAfter(reason)
+            retryAfter.coerceAtLeast(60_000L)
+        } else {
+            reconnectDelayMs(reconnectAttempts)
+        }
+        Timber.tag(TAG).i("handleClose: reconnecting in %dms (attempt %d, code=%d)", delayMs, reconnectAttempts, code)
+        reconnectJob?.cancel()
+        reconnectJob = externalScope.launch {
+            delay(delayMs)
+            if (!isActive || closedByUser) return@launch
+            performReconnect(action)
+        }
+    }
+
     private suspend fun performReconnect(action: ReconnectAction) {
+        if (closedByUser) return
         try {
-            connect()
+            connectInternal()
         } catch (e: Throwable) {
             Timber.tag(TAG).e(e, "performReconnect: connect failed")
+            if (!closedByUser) {
+                scheduleReconnect(action, code = 4000, reason = e.message ?: "connect failed")
+            }
             return
         }
 

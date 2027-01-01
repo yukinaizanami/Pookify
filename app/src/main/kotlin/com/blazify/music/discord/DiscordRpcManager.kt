@@ -59,6 +59,7 @@ object DiscordRpcManager {
     @Volatile private var lastSmallImageUrl: String? = null
     private val currentActivityId = AtomicLong(0L)
     @Volatile private var imageResolutionJob: Job? = null
+    @Volatile private var eventCollectionJob: Job? = null
     @Volatile private var currentActivityHadImages: Boolean = false
     private val reconnectMutex = Mutex()
 
@@ -82,6 +83,12 @@ object DiscordRpcManager {
         _settingsChanged.value++
         currentSongId = null
         currentIsPlaying = false
+    }
+
+    fun invalidateCurrentSong() {
+        currentSongId = null
+        currentIsPlaying = false
+        lastActivitySentAtMs = 0L
     }
 
     fun prefetchImages(imageUrls: List<String>) {
@@ -137,7 +144,23 @@ object DiscordRpcManager {
 
     fun setCustomAppId(appId: String?) {
         DiscordTokenStore.setCustomAppId(appId)
+        val wasConnectedOrAuthorized = _ready || _authorized || _connectionStatus.value != Status.Disconnected
+        val token = accessToken
+        runCatching { gateway.close(1000, "custom app id changed") }
+        runCatching { gateway.closeHttp() }
+        _ready = false
+        _authorized = false
+        _connectionStatus.value = Status.Disconnected
+        currentSongId = null
+        currentIsPlaying = false
+        lastActivity = null
         gateway = createGateway(scope)
+        if (initialized && scope.isActive) {
+            startEventCollection()
+            if (wasConnectedOrAuthorized && !token.isNullOrBlank()) {
+                reconnectWithToken(token)
+            }
+        }
     }
 
     private val auth: DiscordAuth = DiscordAuth()
@@ -155,7 +178,8 @@ object DiscordRpcManager {
         )
 
     private fun startEventCollection() {
-        scope.launch {
+        eventCollectionJob?.cancel()
+        eventCollectionJob = scope.launch {
             gateway.events.collect { event -> handleGatewayEvent(event) }
         }
     }
@@ -404,7 +428,6 @@ object DiscordRpcManager {
         lastLargeImageUrl = activity.largeImage
         lastSmallImageUrl = activity.smallImage
         currentActivityId.incrementAndGet()
-        currentActivityHadImages = !activity.largeImage.isNullOrEmpty() || !activity.smallImage.isNullOrEmpty()
 
         val buttons = buildList {
             if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
@@ -415,14 +438,15 @@ object DiscordRpcManager {
             }
         }
 
-        val largeImageUrl = activity.largeImage
-        val smallImageUrl = activity.smallImage
+        val largeImageUrl = activity.largeImage?.takeIf(::isResolvableImageUrl)
+        val smallImageUrl = activity.smallImage?.takeIf(::isResolvableImageUrl)
+        currentActivityHadImages = largeImageUrl != null || smallImageUrl != null
         val cachedLarge = DiscordExternalAssets.getCached(largeImageUrl)
         val cachedSmall = DiscordExternalAssets.getCached(smallImageUrl)
         val currentToken = accessToken
         val pendingUrls = buildList {
-            if (!largeImageUrl.isNullOrEmpty() && cachedLarge == null) add(largeImageUrl)
-            if (!smallImageUrl.isNullOrEmpty() && cachedSmall == null) add(smallImageUrl)
+            if (largeImageUrl != null && cachedLarge == null) add(largeImageUrl)
+            if (smallImageUrl != null && cachedSmall == null) add(smallImageUrl)
         }
 
         fun sendPayload(largeImg: String?, smallImg: String?) {
@@ -651,12 +675,17 @@ object DiscordRpcManager {
         Timber.tag(TAG).i("disconnect: closing gateway, clearing ready/authorized")
         currentActivityId.incrementAndGet()
         imageResolutionJob?.cancel()
+        imageResolutionJob = null
         runCatching { gateway.close(1000, "user disconnect") }
         _connectionStatus.value = Status.Disconnected
         _ready = false
         _authorized = false
+        lastActivity = null
         currentSongId = null
         currentIsPlaying = false
+        lastLargeImageUrl = null
+        lastSmallImageUrl = null
+        lastActivitySentAtMs = 0L
         currentActivityHadImages = false
     }
 
@@ -664,6 +693,9 @@ object DiscordRpcManager {
         Timber.tag(TAG).i("destroy: cancelling scope and tearing down (initialized=%s)", initialized)
         currentActivityId.incrementAndGet()
         imageResolutionJob?.cancel()
+        imageResolutionJob = null
+        eventCollectionJob?.cancel()
+        eventCollectionJob = null
         runCatching { gateway.close(1000, "destroy") }
         runCatching { gateway.closeHttp() }
         scope.cancel()
@@ -676,6 +708,7 @@ object DiscordRpcManager {
         currentIsPlaying = false
         lastLargeImageUrl = null
         lastSmallImageUrl = null
+        lastActivitySentAtMs = 0L
         currentActivityHadImages = false
     }
 
@@ -753,6 +786,11 @@ object DiscordRpcManager {
                 Timber.tag(TAG).v("gateway: TextDispatch op=%d t=%s", event.op, event.t)
             }
         }
+    }
+
+    private fun isResolvableImageUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.startsWith("https://") || url.startsWith("http://") || url.startsWith("mp:")
     }
 
     private fun activityTypeToEnum(code: Int): ActivityType = when (code) {

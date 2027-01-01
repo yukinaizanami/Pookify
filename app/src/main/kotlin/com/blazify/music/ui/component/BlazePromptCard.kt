@@ -99,6 +99,10 @@ data class PromptButtons(
     val onPrimary: () -> Unit,
     val secondary: String?,
     val onSecondary: () -> Unit,
+    val primaryBackground: Color? = null,
+    val primaryContentColor: Color? = null,
+    val secondaryBackground: Color? = null,
+    val secondaryContentColor: Color? = null,
 )
 
 @Composable
@@ -203,10 +207,24 @@ internal fun PromptCardLayout(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         buttons.secondary?.let { label ->
-                            PromptPill(label = label, primary = false, onClick = buttons.onSecondary, modifier = Modifier.weight(1f))
+                            PromptPill(
+                                label = label,
+                                primary = false,
+                                backgroundColor = buttons.secondaryBackground,
+                                contentColor = buttons.secondaryContentColor,
+                                onClick = buttons.onSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         buttons.primary?.let { label ->
-                            PromptPill(label = label, primary = true, onClick = buttons.onPrimary, modifier = Modifier.weight(1f))
+                            PromptPill(
+                                label = label,
+                                primary = true,
+                                backgroundColor = buttons.primaryBackground,
+                                contentColor = buttons.primaryContentColor,
+                                onClick = buttons.onPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -235,6 +253,8 @@ fun PromptBody(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceV
 private fun PromptPill(
     label: String,
     primary: Boolean,
+    backgroundColor: Color? = null,
+    contentColor: Color? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -248,10 +268,10 @@ private fun PromptPill(
                 .heightIn(min = 46.dp)
                 .clip(shape)
                 .then(
-                    if (primary) {
-                        Modifier.background(Brush.horizontalGradient(listOf(Amber, Coral)))
-                    } else {
-                        Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    when {
+                        backgroundColor != null -> Modifier.background(backgroundColor)
+                        primary -> Modifier.background(Brush.horizontalGradient(listOf(Amber, Coral)))
+                        else -> Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     },
                 )
                 .clickable(onClick = onClick)
@@ -259,8 +279,8 @@ private fun PromptPill(
     ) {
         Text(
             text = label,
-            color = if (primary) ButtonInk else MaterialTheme.colorScheme.onSurface,
-            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium,
+            color = contentColor ?: if (primary) ButtonInk else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (primary || backgroundColor != null) FontWeight.Bold else FontWeight.Medium,
             fontSize = 14.sp,
             lineHeight = 17.sp,
             maxLines = 2,

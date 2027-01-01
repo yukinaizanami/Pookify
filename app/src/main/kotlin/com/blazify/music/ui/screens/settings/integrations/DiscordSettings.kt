@@ -32,6 +32,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -747,18 +749,54 @@ fun DiscordSettings(
                     Material3SettingsItem(
                         title = { Text("Listen Button Platform") },
                         description = {
-                            Text(
-                                when (listenPlatform) {
-                                    "spotify" -> "Listen on Spotify"
-                                    "both" -> "Both (YouTube Music + Spotify)"
-                                    "applemusic" -> "Listen on Apple Music"
-                                    "ytmusic" -> "Listen on YouTube Music"
-                                    else -> "Play on Pookify (Opens Pookify / GitHub)"
-                                },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    when (listenPlatform) {
+                                        "spotify" -> "Listen on Spotify"
+                                        "both" -> "Both (YouTube Music + Spotify)"
+                                        "applemusic" -> "Listen on Apple Music"
+                                        "ytmusic" -> "Listen on YouTube Music"
+                                        else -> "Play on Pookify (Opens Pookify / GitHub)"
+                                    },
+                                )
+                                val options = listOf(
+                                    "pookify" to "Play on Pookify",
+                                    "spotify" to "Spotify",
+                                    "ytmusic" to "YouTube Music",
+                                    "both" to "YT + Spotify",
+                                    "applemusic" to "Apple Music",
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    options.forEach { (id, label) ->
+                                        val selected = listenPlatform == id
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = {
+                                                onListenPlatformChange(id)
+                                                coroutineScope.launch(Dispatchers.IO) {
+                                                    context.safeDataStoreEdit { prefs -> prefs[DiscordListenPlatformKey] = id }
+                                                    withContext(Dispatchers.Main) { onPrefChanged() }
+                                                }
+                                            },
+                                            label = { Text(label) },
+                                            leadingIcon = if (selected) {
+                                                {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.check),
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                                    )
+                                                }
+                                            } else null,
+                                        )
+                                    }
+                                }
+                            }
                         },
-                        enabled = isLoggedIn,
-                        onClick = { if (isLoggedIn) showListenPlatformDialog = true },
+                        onClick = { showListenPlatformDialog = true },
                     ),
                     Material3SettingsItem(
                         title = { Text("Discord App ID (Pookify Branding)") },
@@ -1424,12 +1462,12 @@ fun RichPresence(
     val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else DiscordDefaults.BUTTON2_URL
 
     val renderedState = if (advancedMode) {
-        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
     } else {
         previewArtistName
     }
     val baseRenderedDetails = if (advancedMode) {
-        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
     } else {
         previewSongTitle
     }
@@ -1440,11 +1478,11 @@ fun RichPresence(
     }
     val renderedBtn1Label = if (advancedMode) {
         val usePlatformDefaultLabel = btn1Label.isBlank() ||
-            (btn1Label == DiscordDefaults.BUTTON1_LABEL && previewPlatform != "ytmusic")
+            (btn1Label == DiscordDefaults.BUTTON1_LABEL && previewPlatform != "pookify")
         if (usePlatformDefaultLabel) {
             previewDefaultLabel
         } else {
-            DiscordTemplateRenderer.render(btn1Label, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+            DiscordTemplateRenderer.render(btn1Label, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
         }
     } else {
         previewDefaultLabel
@@ -1453,18 +1491,19 @@ fun RichPresence(
         if (isBothPlatforms && (btn2Label.isBlank() || btn2Label == DiscordDefaults.BUTTON2_LABEL)) {
             "Listen on Spotify"
         } else {
-            DiscordTemplateRenderer.render(btn2Label.ifEmpty { previewDefaultBtn2Label }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+            DiscordTemplateRenderer.render(btn2Label.ifEmpty { previewDefaultBtn2Label }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
         }
     } else {
         previewDefaultBtn2Label
     }
     val renderedBtn1Url = if (advancedMode) {
         val usePlatformDefaultUrl = btn1Url.isBlank() ||
-            (btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE && previewPlatform != "ytmusic")
+            (btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE && previewPlatform != "pookify") ||
+            (previewPlatform == "pookify" && btn1Url == DiscordDefaults.BUTTON1_URL_TEMPLATE)
         if (usePlatformDefaultUrl) {
             previewDefaultUrl
         } else {
-            val rendered = DiscordTemplateRenderer.render(btn1Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+            val rendered = DiscordTemplateRenderer.render(btn1Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
             com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultUrl, spotifyFallback)
         }
     } else {
@@ -1474,7 +1513,7 @@ fun RichPresence(
         if (isBothPlatforms && (btn2Url.isBlank() || btn2Url == DiscordDefaults.BUTTON2_URL)) {
             spotifyFallback
         } else {
-            val rendered = DiscordTemplateRenderer.render(btn2Url.ifEmpty { previewDefaultBtn2Url }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName)
+            val rendered = DiscordTemplateRenderer.render(btn2Url.ifEmpty { previewDefaultBtn2Url }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
                 .ifBlank { previewDefaultBtn2Url }
             com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultBtn2Url, spotifyFallback)
         }

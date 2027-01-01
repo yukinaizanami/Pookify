@@ -43,24 +43,24 @@ object DiscordActivityBuilder {
         val renderedBtn2Label: String?
         val renderedBtn2Url: String?
         val displayTitle = if (useSpotifyMeta && spotifyName.isNotBlank()) spotifyName else songTitle
+        val validSpotifyId = spotifyId.trim().takeIf { it.matches(SPOTIFY_ID_REGEX) }.orEmpty()
         val cleanQuery = SpotifyTrackCache.cleanTrackQuery(artistName, displayTitle)
         val encodedQuery = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8.name())
-        val encodedTitle = URLEncoder.encode(displayTitle.trim(), StandardCharsets.UTF_8.name())
-        val encodedArtistParam = URLEncoder.encode(artistName.trim(), StandardCharsets.UTF_8.name())
         val hasValidYtId = !song.song.isLocal && song.song.id.length == 11 &&
             !song.song.id.startsWith("LOCAL_")
-        val pookifyPlayUrl = if (hasValidYtId) {
-            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?v=${song.song.id}&t=$encodedTitle&a=$encodedArtistParam"
-        } else {
-            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=$encodedQuery&t=$encodedTitle&a=$encodedArtistParam"
-        }
+        val pookifyPlayUrl = buildPookifyPlayUrl(
+            videoId = if (hasValidYtId) song.song.id else null,
+            query = cleanQuery,
+            title = displayTitle.trim(),
+            artist = artistName.trim(),
+        )
         val ytUrl = if (hasValidYtId) {
             "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.song.id}"
         } else {
             "https://music.youtube.com/search?q=$encodedQuery"
         }
-        val spotifyUrl = if (spotifyId.isNotBlank()) {
-            "${DiscordDefaults.SPOTIFY_TRACK_URL}$spotifyId"
+        val spotifyUrl = if (validSpotifyId.isNotEmpty()) {
+            "${DiscordDefaults.SPOTIFY_TRACK_URL}$validSpotifyId"
         } else {
             SpotifyTrackCache.encodeSpotifySearchUrl(artistName, displayTitle)
         }
@@ -72,15 +72,15 @@ object DiscordActivityBuilder {
             ?: "https://music.apple.com/search?term=$encodedQuery"
         val artistTargetUrl = when {
             listenPlatform == "applemusic" -> "https://music.apple.com/search?term=$encodedArtist"
-            listenPlatform == "spotify" || (listenPlatform != "pookify" && useSpotifyMeta && spotifyId.isNotBlank()) ->
-                SpotifyTrackCache.encodeSpotifySearchUrl(artistName, "")
+            listenPlatform == "spotify" || (listenPlatform != "pookify" && useSpotifyMeta && validSpotifyId.isNotEmpty()) ->
+                SpotifyTrackCache.encodeSpotifySearchUrl(artistName.ifBlank { displayTitle }, "")
             else -> "https://music.youtube.com/search?q=$encodedArtist"
         }
 
         val isBothPlatforms = listenPlatform == "both"
         val effectivePlatform = when {
             listenPlatform == "applemusic" -> "applemusic"
-            listenPlatform == "spotify" || (!isBothPlatforms && listenPlatform != "pookify" && useSpotifyMeta && spotifyId.isNotBlank()) -> "spotify"
+            listenPlatform == "spotify" || (!isBothPlatforms && listenPlatform != "pookify" && useSpotifyMeta && validSpotifyId.isNotEmpty()) -> "spotify"
             listenPlatform == "ytmusic" || isBothPlatforms -> "ytmusic"
             else -> "pookify"
         }
@@ -102,14 +102,14 @@ object DiscordActivityBuilder {
         if (advancedMode) {
             rawState = DiscordTemplateRenderer.render(
                 stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE },
-                displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
             )
             val baseDetails = DiscordTemplateRenderer.render(
                 detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE },
-                displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
             )
-            details = if (showSpotifyId && spotifyId.isNotBlank() && !baseDetails.contains(spotifyId)) {
-                "$baseDetails • $spotifyId"
+            details = if (showSpotifyId && validSpotifyId.isNotEmpty() && !baseDetails.contains(validSpotifyId)) {
+                "$baseDetails • $validSpotifyId"
             } else {
                 baseDetails
             }
@@ -121,7 +121,7 @@ object DiscordActivityBuilder {
                 } else {
                     DiscordTemplateRenderer.render(
                         btn1Label,
-                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
                     )
                 }
             } else null
@@ -134,7 +134,7 @@ object DiscordActivityBuilder {
                 } else {
                     val raw = DiscordTemplateRenderer.render(
                         btn1Url,
-                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
                     )
                     sanitizeButtonUrl(raw, fallbackBtn1Url, spotifyUrl)
                 }
@@ -146,7 +146,7 @@ object DiscordActivityBuilder {
                 } else {
                     DiscordTemplateRenderer.render(
                         btn2Label.ifEmpty { fallbackBtn2Label },
-                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
                     )
                 }
             } else null
@@ -157,15 +157,15 @@ object DiscordActivityBuilder {
                 } else {
                     val raw = DiscordTemplateRenderer.render(
                         btn2Url.ifEmpty { fallbackBtn2Url },
-                        displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
                     ).ifBlank { fallbackBtn2Url }
                     sanitizeButtonUrl(raw, fallbackBtn2Url, spotifyUrl)
                 }
             } else null
         } else {
             rawState = artistName
-            details = if (showSpotifyId && spotifyId.isNotBlank()) {
-                "$displayTitle • $spotifyId"
+            details = if (showSpotifyId && validSpotifyId.isNotEmpty()) {
+                "$displayTitle • $validSpotifyId"
             } else {
                 displayTitle
             }
@@ -183,7 +183,7 @@ object DiscordActivityBuilder {
         val renderedName = if (advancedMode && !activityName.isNullOrEmpty()) {
             DiscordTemplateRenderer.render(
                 activityName,
-                displayTitle, artistName, albumName, song.song.id, spotifyId, spotifyName
+                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
             )
         } else {
             activityName?.takeIf { it.isNotEmpty() } ?: "Pookify"
@@ -218,6 +218,31 @@ object DiscordActivityBuilder {
         )
 
         return result
+    }
+
+    private val SPOTIFY_ID_REGEX = Regex("""^[A-Za-z0-9]{22}$""")
+
+    private fun buildPookifyPlayUrl(
+        videoId: String?,
+        query: String,
+        title: String,
+        artist: String,
+    ): String {
+        val encTitle = URLEncoder.encode(title.take(100), StandardCharsets.UTF_8.name())
+        val encArtist = URLEncoder.encode(artist.take(80), StandardCharsets.UTF_8.name())
+        val url = if (videoId != null) {
+            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?v=$videoId&t=$encTitle&a=$encArtist"
+        } else {
+            val encQuery = URLEncoder.encode(query.take(100), StandardCharsets.UTF_8.name())
+            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=$encQuery&t=$encTitle&a=$encArtist"
+        }
+        return if (url.length <= 512) {
+            url
+        } else if (videoId != null) {
+            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?v=$videoId"
+        } else {
+            "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=${URLEncoder.encode(query.take(100), StandardCharsets.UTF_8.name())}"
+        }
     }
 
     internal fun sanitizeButtonUrl(

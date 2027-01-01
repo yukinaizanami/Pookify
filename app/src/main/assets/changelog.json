@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.23",
+    "versionName": "0.0.23",
+    "releaseDate": "2027-01-01T14:30:00Z",
+    "description": "## Highlights\n- **Discord Integration Overhaul & Custom Placeholders:** Added 1-tap clickable **Play on Pookify / Spotify / YouTube Music / Both / Apple Music** selector chips right in Discord Integration, added `{pookify.url}` and `{get.pookify}` template placeholders alongside `{song.id}`, fixed seek timestamp updates, Gateway reconnect races, local artwork filtering, and invalid Spotify ID guards.\n- **In-App Updater Button Colors:** Styled in-app **Update / Install** buttons baby pink and **Later** green."
+  },
+  {
     "tagName": "v0.0.22",
     "versionName": "0.0.22",
     "releaseDate": "2027-01-01T13:35:00Z",

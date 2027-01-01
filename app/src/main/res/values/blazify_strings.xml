@@ -1636,6 +1636,8 @@
 
     <string name="whats_new_poweramp_eq_title">Poweramp-style <annotation type="accent">32-band EQ</annotation> &amp; tone knobs</string>
     <string name="whats_new_poweramp_eq_desc">Switch between 10-band and 32-band ISO (16 Hz – 20 kHz) with dedicated Bass/Treble shelves, stereo width, L/R balance, headphone crossfeed, and anti-clip limiter.</string>
+    <string name="whats_new_discord_overhaul_title">1-Tap <annotation type="accent">Discord Platform Chips</annotation> &amp; <annotation type="accent">Pink/Green Updater</annotation></string>
+    <string name="whats_new_discord_overhaul_desc">Pick Play on Pookify, Spotify, or YouTube Music right in Discord Integration, use {pookify.url} and {get.pookify} template chips, keep seek timestamps synced, and enjoy pink Install/Update and green Later update buttons.</string>
     <string name="whats_new_discord_appid_fix_title">Smoother <annotation type="accent">Discord App ID</annotation> button layout</string>
     <string name="whats_new_discord_appid_fix_desc">Fixed the Login, Token Login, and App ID buttons overflowing or clipping past card borders on smaller screens using a responsive wrapping layout.</string>
     <string name="whats_new_home_avatar_export_title">Home <annotation type="accent">YT Profile Icon</annotation> &amp; 1-Tap <annotation type="accent">Export Button</annotation></string>

@@ -1545,6 +1545,7 @@ class MusicService :
                 discordRpcEnabled = enabled
                 if (enabled) {
                     discordIntentionalDisconnect = false
+                    lastDiscordReconnectAttemptAtMs = 0L
                     if (DiscordRpcManager.isReady()) {
                         Timber.tag("DiscordSvc").i("RPC toggle: already ready, syncing RPC")
                         syncDiscordState()
@@ -1560,7 +1561,7 @@ class MusicService :
                     } else {
                         Timber.tag("DiscordSvc").w("RPC toggle: enabled but no token and not ready")
                     }
-                } else if (DiscordRpcManager.isReady()) {
+                } else if (DiscordRpcManager.isReady() || DiscordRpcManager.connectionStatus.value != DiscordRpcManager.Status.Disconnected) {
                     Timber.tag("DiscordSvc").i("RPC toggle: disabled, disconnecting")
                     scope.launch(Dispatchers.IO) {
                         DiscordRpcManager.disconnect()
@@ -4183,6 +4184,9 @@ class MusicService :
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
             updateWidgetUI(player.isPlaying)
             if (player.isPlaying) {
+                if (discordIntentionalDisconnect) {
+                    lastDiscordReconnectAttemptAtMs = 0L
+                }
                 discordIntentionalDisconnect = false
                 screenOffHandler.removeCallbacks(screenOffTimeout)
                 screenOffHandler.removeCallbacks(pauseTimeout)
@@ -5123,6 +5127,9 @@ class MusicService :
         }
 
         if (player.isPlaying) {
+            if (discordIntentionalDisconnect) {
+                lastDiscordReconnectAttemptAtMs = 0L
+            }
             discordIntentionalDisconnect = false
         }
 
@@ -5325,6 +5332,11 @@ class MusicService :
             val fetchedArtistName = fetched.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
             val fetchedAlbumName = fetched.album?.title
 
+            val freshSongId = withContext(Dispatchers.Main.immediate) { player.currentMetadata?.id }
+            if (freshSongId != song.song.id) {
+                Timber.tag("DiscordSvc").d("updateDiscordRPC: song changed while fetching thumbnail, skipping")
+                return
+            }
             val (freshPosition, freshSpeed, freshIsPlaying) = withContext(Dispatchers.Main.immediate) {
                 Triple(player.currentPosition, player.playbackParameters.speed, player.isPlaying)
             }
@@ -7145,6 +7157,10 @@ class MusicService :
     ) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
             scheduleCrossfade()
+            if (discordRpcEnabled) {
+                DiscordRpcManager.invalidateCurrentSong()
+                syncDiscordState()
+            }
         }
         noteSongLeft(oldPosition, newPosition, reason)
     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import com.blazify.music.ui.component.BlazeLoader
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -262,6 +264,11 @@ fun UpdaterScreen(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = { showUpdateDialog = true },
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFF9A8D4),
+                        contentColor = Color(0xFF1F1218),
+                    ),
                 modifier =
                     Modifier
                         .fillMaxWidth()

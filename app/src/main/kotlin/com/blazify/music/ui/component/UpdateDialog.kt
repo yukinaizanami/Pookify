@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -61,6 +62,11 @@ import kotlinx.coroutines.launch
  * told to back up first, and the download is put somewhere that survives the
  * uninstall they are about to do.
  */
+private val UpdatePink = Color(0xFFF9A8D4)
+private val UpdatePinkInk = Color(0xFF1F1218)
+private val LaterGreen = Color(0xFF4ADE80)
+private val LaterGreenInk = Color(0xFF052E16)
+
 private sealed interface Stage {
     data object Offer : Stage
     data class Downloading(val done: Long, val total: Long?) : Stage
@@ -140,6 +146,10 @@ fun UpdateDialog(
                     onPrimary = ::startDownload,
                     secondary = later,
                     onSecondary = onDismiss,
+                    primaryBackground = UpdatePink,
+                    primaryContentColor = UpdatePinkInk,
+                    secondaryBackground = LaterGreen,
+                    secondaryContentColor = LaterGreenInk,
                 )
 
             is Stage.Downloading -> PromptButtons(null, {}, null, {})
@@ -148,19 +158,50 @@ fun UpdateDialog(
                 when {
                     needsPermission ->
                         PromptButtons(
-                            stringResource(R.string.update_allow_installs_button),
-                            { UpdateInstaller.requestInstallPermission(context) },
-                            later,
-                            onDismiss,
+                            primary = stringResource(R.string.update_allow_installs_button),
+                            onPrimary = { UpdateInstaller.requestInstallPermission(context) },
+                            secondary = later,
+                            onSecondary = onDismiss,
+                            primaryBackground = UpdatePink,
+                            primaryContentColor = UpdatePinkInk,
+                            secondaryBackground = LaterGreen,
+                            secondaryContentColor = LaterGreenInk,
                         )
                     s.fetched.needsUninstallFirst ->
-                        PromptButtons(stringResource(R.string.update_open_downloads), { openDownloads(context) }, later, onDismiss)
+                        PromptButtons(
+                            primary = stringResource(R.string.update_open_downloads),
+                            onPrimary = { openDownloads(context) },
+                            secondary = later,
+                            onSecondary = onDismiss,
+                            primaryBackground = UpdatePink,
+                            primaryContentColor = UpdatePinkInk,
+                            secondaryBackground = LaterGreen,
+                            secondaryContentColor = LaterGreenInk,
+                        )
                     else ->
-                        PromptButtons(stringResource(R.string.update_install_now), { startInstall(s.fetched) }, later, onDismiss)
+                        PromptButtons(
+                            primary = stringResource(R.string.update_install_now),
+                            onPrimary = { startInstall(s.fetched) },
+                            secondary = later,
+                            onSecondary = onDismiss,
+                            primaryBackground = UpdatePink,
+                            primaryContentColor = UpdatePinkInk,
+                            secondaryBackground = LaterGreen,
+                            secondaryContentColor = LaterGreenInk,
+                        )
                 }
 
             is Stage.Failed ->
-                PromptButtons(stringResource(R.string.update_download), { stage = Stage.Offer; startDownload() }, later, onDismiss)
+                PromptButtons(
+                    primary = stringResource(R.string.update_download),
+                    onPrimary = { stage = Stage.Offer; startDownload() },
+                    secondary = later,
+                    onSecondary = onDismiss,
+                    primaryBackground = UpdatePink,
+                    primaryContentColor = UpdatePinkInk,
+                    secondaryBackground = LaterGreen,
+                    secondaryContentColor = LaterGreenInk,
+                )
         }
 
     BlazePromptCard(

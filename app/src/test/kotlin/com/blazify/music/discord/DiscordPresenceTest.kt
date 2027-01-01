@@ -280,4 +280,49 @@ class DiscordPresenceTest {
         assertEquals("Get Pookify", pookifyBtn.button2Label)
         assertEquals("https://github.com/yukinaizanami/Pookify", pookifyBtn.button2Url)
     }
+
+    @Test
+    fun templatePlaceholders_renderPookifyAndGetPookifyAndCapLongUrls() {
+        val song = com.blazify.music.db.entities.Song(
+            song = com.blazify.music.db.entities.SongEntity(
+                id = "dQw4w9WgXcQ",
+                title = "A".repeat(300),
+            ),
+            artists = emptyList(),
+        )
+        val built = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "B".repeat(300),
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "A".repeat(300),
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = true,
+            btn1Label = "Play on Pookify",
+            btn1Url = "{pookify.url}",
+            btn2Label = "Get Pookify",
+            btn2Url = "{get.pookify}",
+            spotifyId = "bad_short_id",
+            listenPlatform = "pookify",
+        )
+        assertTrue(built.button1Url!!.length <= 512)
+        assertTrue(built.button1Url!!.startsWith("https://yukinaizanami.github.io/pookify/play.html?v=dQw4w9WgXcQ"))
+        assertEquals("https://github.com/yukinaizanami/Pookify", built.button2Url)
+
+        val spotifyBuilt = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "Rick Astley",
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "Never Gonna Give You Up",
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = false,
+            spotifyId = "bad_short_id",
+            listenPlatform = "spotify",
+        )
+        assertTrue(spotifyBuilt.button1Url!!.startsWith("https://open.spotify.com/search/"))
+        assertFalse(spotifyBuilt.button1Url!!.contains("bad_short_id"))
+    }
 }
