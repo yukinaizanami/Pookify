@@ -10,28 +10,41 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
+import com.blazify.music.MainActivity
 import com.blazify.music.playback.MusicService
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class TurntableWidgetReceiver : AppWidgetProvider() {
+
+    @Inject
+    lateinit var widgetManager: BlazifyWidgetManager
 
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        // Only trigger update through MusicService if it's already running
-        // This prevents BackgroundServiceStartNotAllowedException on Android 14+
         if (MusicService.isRunning) {
             val intent = Intent(context, MusicService::class.java).apply {
                 action = ACTION_UPDATE_TURNTABLE_WIDGET
             }
-            try {
-                context.startService(intent)
-            } catch (e: Exception) {
-                // Service might be restricted in background
+            runCatching { context.startService(intent) }
+        } else {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    widgetManager.updateIdleWidgets(includePlaylist = false)
+                } finally {
+                    pendingResult.finish()
+                }
             }
         }
-        // If service is not running, widget shows default layout until user opens app
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -39,8 +52,6 @@ class TurntableWidgetReceiver : AppWidgetProvider() {
 
         when (intent.action) {
             ACTION_TURNTABLE_PLAY_PAUSE, ACTION_TURNTABLE_NEXT, ACTION_TURNTABLE_PREVIOUS -> {
-                // User interactions from widget buttons can start the service
-                // Android allows starting FGS from widget PendingIntent clicks
                 val serviceIntent = Intent(context, MusicService::class.java).apply {
                     action = when (intent.action) {
                         ACTION_TURNTABLE_PLAY_PAUSE -> MusicWidgetReceiver.ACTION_PLAY_PAUSE
@@ -50,10 +61,21 @@ class TurntableWidgetReceiver : AppWidgetProvider() {
                     }
                     putExtras(intent)
                 }
-                try {
-                    context.startService(serviceIntent)
-                } catch (e: Exception) {
-                    // Service might be restricted in background
+                val started = runCatching {
+                    if (MusicService.isRunning) {
+                        context.startService(serviceIntent)
+                    } else {
+                        ContextCompat.startForegroundService(context, serviceIntent)
+                    }
+                }.isSuccess
+                if (!started) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(context, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            }
+                        )
+                    }
                 }
             }
         }

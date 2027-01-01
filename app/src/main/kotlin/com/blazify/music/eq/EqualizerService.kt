@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,7 +23,7 @@ import javax.inject.Singleton
 class EqualizerService @Inject constructor() {
 
     @SuppressLint("UnsafeOptInUsageError")
-    private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()
+    private val audioProcessors = CopyOnWriteArrayList<CustomEqualizerAudioProcessor>()
     private var pendingProfile: SavedEQProfile? = null
     private var shouldDisable: Boolean = false
     private var currentDspSettings = CustomEqualizerAudioProcessor.DspSettings()
@@ -58,7 +59,9 @@ class EqualizerService @Inject constructor() {
     /**
      * Remove an audio processor instance
      */
+    @OptIn(UnstableApi::class)
     fun removeAudioProcessor(processor: CustomEqualizerAudioProcessor) {
+        processor.onFormatConfigured = null
         audioProcessors.remove(processor)
     }
 

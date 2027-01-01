@@ -57,7 +57,9 @@ import com.blazify.music.extensions.filterBlockedArtists
 import com.blazify.music.extensions.toEnum
 import com.blazify.music.models.SimilarRecommendation
 import com.blazify.music.ui.screens.wrapped.WrappedAudioService
+import com.blazify.music.ui.screens.wrapped.WrappedAutoStatus
 import com.blazify.music.ui.screens.wrapped.WrappedManager
+import com.blazify.music.ui.screens.wrapped.WrappedPhase
 import com.blazify.music.utils.SyncUtils
 import com.blazify.music.utils.dataStore
 import com.blazify.music.utils.BlockedArtists
@@ -76,6 +78,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -386,33 +389,29 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // Offered in December and January for the year Wrapped looks back on. Seen is kept per
-    // year, so having opened last year's Wrapped doesn't hide this year's.
+    val wrappedAutoStatus: StateFlow<WrappedAutoStatus> = wrappedManager.autoStatus
+
+    // Automatic Spotify-style trigger: runs on every app open + daily check; not user-enabled.
     val showWrappedCard: StateFlow<Boolean> = combine(
         context.dataStore.data,
-        flow {
-            while (true) {
-                emit(Unit)
-                delay(30_000)
-            }
-        },
-    ) { prefs, _ ->
+        wrappedAutoStatus,
+    ) { prefs, status ->
         val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
-        val seen = prefs[WrappedSeenYearKey] == WrappedConstants.year()
-        WrappedConstants.isSeason() && (!seen || showWrappedPref)
-    }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+        val seen = prefs[WrappedSeenYearKey] == status.year
+        when (status.phase) {
+            WrappedPhase.READY -> !seen || showWrappedPref
+            WrappedPhase.BUILDING, WrappedPhase.COOKING, WrappedPhase.INSUFFICIENT_DATA -> true
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    // The greeting card's year-video button: its own season, and only with five songs to show.
+    // The greeting card's year-video button: automatic in Dec / Dec 1 sim with >= 5 songs.
     val showWrappedVideoButton: StateFlow<Boolean> = combine(
         wrappedManager.state,
-        flow {
-            while (true) {
-                emit(Unit)
-                delay(30_000)
-            }
-        },
-    ) { state, _ ->
-        WrappedConstants.isVideoSeason() && state.isDataReady && state.topSongs.size >= 5
+        wrappedAutoStatus,
+    ) { state, status ->
+        (status.phase == WrappedPhase.READY || WrappedConstants.isVideoSeason()) &&
+            state.isDataReady &&
+            state.topSongs.size >= 5
     }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     val wrappedSeen: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
@@ -1030,42 +1029,47 @@ class HomeViewModel @Inject constructor(
             syncUtils.tryAutoSync()
         }
 
-        // Prepare wrapped data in background
+        // Auto-Trigger Pookify Wrapped: runs checkWrappedStatus() on EVERY app open + daily tick.
         viewModelScope.launch(Dispatchers.IO) {
-            // The card needs the data, and so does the greeting card's video button, which stays
-            // when the Wrapped card is closed.
-            showWrappedCard.map { it || WrappedConstants.isVideoSeason() }.distinctUntilChanged().collect { shouldShow ->
-                if (shouldShow && !wrappedManager.state.value.isDataReady) {
-                    try {
-                        wrappedManager.prepare()
-                        val state = wrappedManager.state.first { it.isDataReady }
-                        // Only the first songs' streams and chorus points are looked up here, no
-                        // audio, so Wrapped's music starts the moment it opens.
-                        wrappedAudioService.warm(state.trackMap.values.filterNotNull().distinct().take(2))
-                    } catch (e: Exception) {
-                        reportException(e)
+            flow {
+                while (true) {
+                    emit(WrappedConstants.localToday())
+                    delay(60_000L)
+                }
+            }.distinctUntilChanged().collect { today ->
+                try {
+                    val status = wrappedManager.checkWrappedStatus(today)
+                    if (status.phase == WrappedPhase.READY) {
+                        val state = wrappedManager.state.value
+                        if (state.isDataReady) {
+                            wrappedAudioService.warm(state.trackMap.values.filterNotNull().distinct().take(2))
+                        }
                     }
+                } catch (e: Exception) {
+                    reportException(e)
                 }
             }
         }
 
-        // Songs played since the year was counted: count again a little after the plays settle,
-        // so the Wrapped card and the year-video button follow without reopening the app.
+        // Keep Auto-Year Wrapped counts synced smoothly as the user listens during the year.
         viewModelScope.launch(Dispatchers.IO) {
-            val year = WrappedConstants.year()
-            database
-                .getTotalPlayTimeInRange(WrappedConstants.start(year), WrappedConstants.end(year))
-                .distinctUntilChanged()
-                .drop(1)
-                .collectLatest {
-                    delay(3_000)
-                    if (wrappedManager.state.value.isDataReady) {
-                        try {
-                            wrappedManager.prepare(again = true)
-                        } catch (e: Exception) {
-                            reportException(e)
-                        }
-                    }
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            flow {
+                while (true) {
+                    emit(WrappedConstants.year())
+                    delay(60_000L)
+                }
+            }.distinctUntilChanged()
+                .flatMapLatest { year ->
+                    database
+                        .getTotalPlayTimeInRange(WrappedConstants.start(year), WrappedConstants.end(year))
+                        .distinctUntilChanged()
+                        .drop(1)
+                        .map { year }
+                }
+                .collectLatest { year ->
+                    delay(3_000L)
+                    runCatching { wrappedManager.checkWrappedStatus() }
                 }
         }
 

@@ -119,10 +119,11 @@ fun ContentSettings(
     // for), off once its ✕ was tapped. Turning it off hides the card for the year, as the ✕ does.
     val (showWrappedPref, onShowWrappedPrefChange) = rememberPreference(key = ShowWrappedCardKey, defaultValue = false)
     val (wrappedHiddenYear, onWrappedHiddenYearChange) = rememberPreference(key = com.blazify.music.constants.WrappedSeenYearKey, defaultValue = 0)
-    val showWrappedCard = showWrappedPref || wrappedHiddenYear != com.blazify.music.ui.screens.wrapped.WrappedConstants.year()
+    val wrappedYear = com.blazify.music.ui.screens.wrapped.WrappedConstants.year()
+    val showWrappedCard = showWrappedPref || (com.blazify.music.ui.screens.wrapped.WrappedConstants.isSeason() && wrappedHiddenYear != wrappedYear)
     val onShowWrappedCardChange: (Boolean) -> Unit = { on ->
         onShowWrappedPrefChange(on)
-        if (!on) onWrappedHiddenYearChange(com.blazify.music.ui.screens.wrapped.WrappedConstants.year())
+        onWrappedHiddenYearChange(if (on) 0 else wrappedYear)
     }
     val (addToPlaylistAtTop, onAddToPlaylistAtTopChange) = rememberPreference(key = AddToPlaylistAtTopKey, defaultValue = true)
     val (showMostStatsPlaylists, onShowMostStatsPlaylistsChange) =

@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -104,19 +105,25 @@ sealed class WrappedScreenType {
 }
 
 @Composable
-fun WrappedScreen(startWithVideo: Boolean = false) {
+fun WrappedScreen(
+    startWithVideo: Boolean = false,
+    initialYear: Int? = null,
+) {
     val navController = LocalNavController.current
     val context = LocalContext.current
     val manager = remember { provideWrappedManager(context) }
 
     CompositionLocalProvider(LocalWrappedManager provides manager) {
-        WrappedScreenContent(startWithVideo)
+        WrappedScreenContent(startWithVideo = startWithVideo, initialYear = initialYear)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun WrappedScreenContent(startWithVideo: Boolean = false) {
+fun WrappedScreenContent(
+    startWithVideo: Boolean = false,
+    initialYear: Int? = null,
+) {
     val navController = LocalNavController.current
     // Closing Wrapped leaves its card on Home for the rest of the season, so it can be opened
     // again (people wrote in when it vanished after one look). The card's own ✕ hides it.
@@ -207,11 +214,11 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
             WrappedRepository.getMessage(state.totalMinutes)
         }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(initialYear) {
         if (playerConnection?.player?.isPlaying == true) {
             playerConnection.player.pause()
         }
-        manager.prepare()
+        manager.prepare(targetYear = initialYear ?: WrappedConstants.year())
     }
 
     // Opened from the Home card's Video: straight to the last page with the video maker up,
@@ -226,7 +233,7 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
         }
     }
 
-    LaunchedEffect(pagerState, state.trackMap) {
+    LaunchedEffect(state.year, state.trackMap) {
         if (state.trackMap.isEmpty()) return@LaunchedEffect
         // Every song is looked up now, in the order the pages need them, then the rest of the
         // year's top ten, which carry on when a page is lingered on.
@@ -243,6 +250,10 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
                 screens.getOrNull(page + 1)?.let { audioService.preload(state.trackMap[it]) }
             }
         }
+    }
+
+    LaunchedEffect(state.year) {
+        if (pagerState.currentPage != 0) pagerState.scrollToPage(0)
     }
 
     com.blazify.music.ui.screens.wrapped.components.WrappedTheme {
@@ -279,24 +290,67 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
                             modifier = androidx.compose.ui.Modifier.size(22.dp).then(androidx.compose.ui.Modifier.beatScale(0.18f)),
                         )
                         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(8.dp))
-                        // Two lines, so the year can be big: a small BLAZIFY over "Wrapped 2026".
-                        androidx.compose.foundation.layout.Column {
-                            Text(
-                                text = "POOKIFY",
-                                color = palette.text.copy(alpha = 0.7f),
-                                fontSize = 10.sp,
-                                lineHeight = 11.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                letterSpacing = 3.sp,
-                            )
-                            Text(
-                                text = stringResource(R.string.wrapped_group_title) + " " + WrappedConstants.year(),
-                                color = palette.text,
-                                fontSize = 20.sp,
-                                lineHeight = 22.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                                maxLines = 1,
-                            )
+                        // Two lines, so the year can be big: a small POOKIFY over clickable "Wrapped <year>" switcher.
+                        var yearMenuOpen by remember { androidx.compose.runtime.mutableStateOf(false) }
+                        androidx.compose.foundation.layout.Box {
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                    .clickable(enabled = state.availableYears.size > 1) { yearMenuOpen = true }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = "POOKIFY",
+                                    color = palette.text.copy(alpha = 0.7f),
+                                    fontSize = 10.sp,
+                                    lineHeight = 11.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    letterSpacing = 3.sp,
+                                )
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = state.year,
+                                    transitionSpec = {
+                                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) +
+                                            androidx.compose.animation.slideInVertically { it / 2 }) togetherWith
+                                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) +
+                                                androidx.compose.animation.slideOutVertically { -it / 2 })
+                                    },
+                                    label = "wrappedHeaderYear",
+                                ) { displayYear ->
+                                    val suffix = if (state.availableYears.size > 1) " ▾" else ""
+                                    Text(
+                                        text = stringResource(R.string.wrapped_group_title) + " " + displayYear + suffix,
+                                        color = palette.text,
+                                        fontSize = 20.sp,
+                                        lineHeight = 22.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = yearMenuOpen,
+                                onDismissRequest = { yearMenuOpen = false },
+                            ) {
+                                state.availableYears.forEach { optionYear ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(R.string.wrapped_group_title) + " " + optionYear,
+                                                fontWeight = if (optionYear == state.year) {
+                                                    androidx.compose.ui.text.font.FontWeight.Bold
+                                                } else {
+                                                    androidx.compose.ui.text.font.FontWeight.Normal
+                                                },
+                                            )
+                                        },
+                                        onClick = {
+                                            yearMenuOpen = false
+                                            manager.switchYear(optionYear)
+                                        },
+                                    )
+                                }
+                            }
                         }
                         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(10.dp))
                         com.blazify.music.ui.screens.wrapped.components.BeatBars()
@@ -315,6 +369,12 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
                             .padding(horizontal = 3.dp)
                             .size(36.dp)
                             .background(palette.text.copy(alpha = 0.10f), androidx.compose.foundation.shape.CircleShape)
+                    RoundButton(
+                        onClick = { navController.navigate("wrapped/history") },
+                        modifier = round,
+                    ) {
+                        Icon(painterResource(R.drawable.history), "Archive", tint = palette.text, modifier = androidx.compose.ui.Modifier.size(19.dp))
+                    }
                     // Share makes and shares the year video.
                     RoundButton(
                         onClick = {
@@ -343,6 +403,69 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
         androidx.compose.runtime.CompositionLocalProvider(
             com.blazify.music.ui.screens.wrapped.components.LocalWrappedInsets provides paddingValues,
         ) {
+        if (state.isDataReady &&
+            (state.uniqueSongCount < WrappedConstants.MIN_UNIQUE_SONGS || state.uniqueArtistCount < WrappedConstants.MIN_UNIQUE_ARTISTS)
+        ) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = if (state.topSongs.isEmpty()) "No Wrapped for ${state.year}" else "Not enough data for full ${state.year} Wrapped",
+                    color = palette.text,
+                    fontSize = 24.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "${state.uniqueSongCount}/30 unique songs • ${state.uniqueArtistCount}/5 artists (${state.totalMinutes} min)",
+                    color = palette.text.copy(alpha = 0.72f),
+                    fontSize = 14.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                val top3 = state.topSongs.take(3)
+                if (top3.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(22.dp))
+                    Text(
+                        text = "What you listened to (Top ${top3.size})",
+                        color = palette.accent,
+                        fontSize = 14.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                    top3.forEachIndexed { idx, s ->
+                        Text(
+                            text = "${idx + 1}. ${s.title} (${s.songCountListened} plays)",
+                            color = palette.text,
+                            fontSize = 16.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { navController.navigate("wrapped/history") },
+                ) {
+                    Text("View Archive & History", color = palette.text)
+                }
+            }
+        } else {
+        androidx.compose.animation.AnimatedContent(
+            targetState = state.year,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(360)) +
+                    androidx.compose.animation.slideInVertically { it / 16 }) togetherWith
+                    (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220)) +
+                        androidx.compose.animation.slideOutVertically { -it / 16 })
+            },
+            label = "wrappedYearPager",
+        ) { activeYear ->
         VerticalPager(
             state = pagerState,
             beyondViewportPageCount = 1,
@@ -390,7 +513,7 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
             ) {
             when (screens[page]) {
                 is WrappedScreenType.Welcome -> {
-                    WrappedIntro { scope.launch { pagerState.animateScrollToPage(page = 1) } }
+                    WrappedIntro(year = activeYear) { scope.launch { pagerState.animateScrollToPage(page = 1) } }
                 }
 
                 is WrappedScreenType.MinutesTease -> {
@@ -474,12 +597,13 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
                 }
 
                 is WrappedScreenType.Playlist -> {
-                    PlaylistPage(isVisible = pagerState.currentPage == page)
+                    PlaylistPage(isVisible = pagerState.currentPage == page, year = activeYear)
                 }
 
                 is WrappedScreenType.Conclusion -> {
                     ConclusionPage(
                         isVisible = pagerState.currentPage == page,
+                        year = activeYear,
                         onClose = onClose,
                         onMakeVideo = {
                             audioService.pause()
@@ -490,6 +614,8 @@ fun WrappedScreenContent(startWithVideo: Boolean = false) {
             }
             }
             }
+        }
+        }
         }
         }
         WrappedProgress(

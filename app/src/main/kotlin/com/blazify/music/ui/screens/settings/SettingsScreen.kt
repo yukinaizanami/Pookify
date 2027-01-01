@@ -12,6 +12,8 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import com.blazify.music.ui.screens.wrapped.provideWrappedManager
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
@@ -108,6 +110,7 @@ fun SettingsScreen(
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val isAndroid12OrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val hasAndroidAuto = remember {
         try {
@@ -224,6 +227,22 @@ fun SettingsScreen(
                 })
             }
         },
+        "Developer" to listOf(
+            SettingRow(R.drawable.celebration, "Simulate Dec 1", "Force generateWrapped(currentYear) for Wrapped testing") {
+                scope.launch {
+                    val status = homeViewModel.wrappedManager.simulateDec1()
+                    val msg = if (status.isFullWrapped) {
+                        "Your ${status.year} Wrapped is Here! (${status.totalMinutesSoFar} min)"
+                    } else {
+                        "Simulated Dec 1: Not enough data (${status.songsListened}/30 songs)"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }
+            },
+            SettingRow(R.drawable.history, "Wrapped Archive & History", "Browse locked yearly Wrapped snapshots") {
+                navController.navigate("wrapped/history")
+            },
+        ),
     )
 
     Column(

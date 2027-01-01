@@ -98,11 +98,16 @@ class MusicRecognizerWidgetReceiver : AppWidgetProvider() {
 
         // If active → stop
         if (currentState == STATE_LISTENING || currentState == STATE_PROCESSING) {
-            context.startService(
-                Intent(context, MusicRecognizerWidgetService::class.java).apply {
-                    action = MusicRecognizerWidgetService.ACTION_STOP_RECOGNITION
-                }
-            )
+            runCatching {
+                context.startService(
+                    Intent(context, MusicRecognizerWidgetService::class.java).apply {
+                        action = MusicRecognizerWidgetService.ACTION_STOP_RECOGNITION
+                    }
+                )
+            }.onFailure {
+                prefs.edit().putInt(PREF_STATE, STATE_IDLE).apply()
+                updateAllWidgets(context, AppWidgetManager.getInstance(context))
+            }
             return
         }
 

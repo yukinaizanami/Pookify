@@ -69,6 +69,21 @@ class PlaylistWidgetManager @Inject constructor(
     private var cachedRoundedSource: Bitmap? = null
     private val fallbackArtworkCache = ConcurrentHashMap<FallbackArtworkKey, Bitmap>()
     private val roundedAppIconCache = ConcurrentHashMap<Int, Bitmap>()
+    private val quickPickBitmapCache = ConcurrentHashMap<String, Bitmap>()
+    @Volatile
+    private var cachedQuickPicks: List<QuickPick>? = null
+    @Volatile
+    private var lastRenderKey: PlaylistRenderKey? = null
+    @Volatile
+    private var lastProgressLevel: Int = -1
+
+    private data class PlaylistRenderKey(
+        val title: String,
+        val artist: String,
+        val artworkUri: String?,
+        val isPlaying: Boolean,
+        val isLiked: Boolean,
+    )
 
     @Volatile
     private var lastWidgetState = WidgetState(
@@ -120,6 +135,8 @@ class PlaylistWidgetManager @Inject constructor(
     }
 
     private suspend fun refreshWidgetsFromLastState() {
+        cachedQuickPicks = buildQuickPicks()
+        lastRenderKey = null
         val state = lastWidgetState
         updateWidgets(
             title = state.title,
@@ -156,8 +173,27 @@ class PlaylistWidgetManager @Inject constructor(
         val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
         if (widgetIds.isEmpty()) return
 
+        val progressLevel = if (duration > 0) {
+            ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt().coerceIn(0, 10000)
+        } else {
+            0
+        }
+        val renderKey = PlaylistRenderKey(title, artist, artworkUri, isPlaying, isLiked)
+        if (renderKey == lastRenderKey && lastProgressLevel != -1) {
+            if (kotlin.math.abs(progressLevel - lastProgressLevel) >= 25) {
+                val progressViews = RemoteViews(context.packageName, R.layout.widget_playlist).apply {
+                    setInt(R.id.widget_playlist_progress_fill, "setImageLevel", progressLevel)
+                }
+                widgetIds.forEach { widgetId ->
+                    appWidgetManager.partiallyUpdateAppWidget(widgetId, progressViews)
+                }
+                lastProgressLevel = progressLevel
+            }
+            return
+        }
+
         val albumArt = getCachedAlbumArt(artworkUri)
-        val quickPicks = buildQuickPicks()
+        val quickPicks = cachedQuickPicks ?: buildQuickPicks().also { cachedQuickPicks = it }
 
         widgetIds.forEach { widgetId ->
             val options = appWidgetManager.getAppWidgetOptions(widgetId)
@@ -174,6 +210,8 @@ class PlaylistWidgetManager @Inject constructor(
             )
             appWidgetManager.updateAppWidget(widgetId, views)
         }
+        lastRenderKey = renderKey
+        lastProgressLevel = progressLevel
     }
 
     @OptIn(FlowPreview::class)
@@ -330,13 +368,15 @@ class PlaylistWidgetManager @Inject constructor(
             val slot = cardSlots[index]
             views.setTextViewText(slot.titleId, item.title)
             views.setImageViewResource(slot.playIconId, R.drawable.ic_widget_play_low)
-            views.setImageViewBitmap(
-                slot.artworkId,
-                item.thumbnailUrl
-                    ?.let { loadBitmap(it, 180) }
-                    ?.let { getRoundedCornerBitmap(it, 30f) }
-                    ?: getFallbackArtwork(item, 30f),
-            )
+            val cachedArt = item.thumbnailUrl?.let { url ->
+                quickPickBitmapCache[url] ?: loadBitmap(url, 180)?.let { raw ->
+                    getRoundedCornerBitmap(raw, 30f).also { rounded ->
+                        if (quickPickBitmapCache.size >= 24) quickPickBitmapCache.clear()
+                        quickPickBitmapCache[url] = rounded
+                    }
+                }
+            }
+            views.setImageViewBitmap(slot.artworkId, cachedArt ?: getFallbackArtwork(item, 30f))
             views.setOnClickPendingIntent(slot.containerId, getOpenTargetIntent(item))
             views.setOnClickPendingIntent(slot.playContainerId, getPlayTargetIntent(item))
         }
@@ -609,7 +649,9 @@ class PlaylistWidgetManager @Inject constructor(
     }
 
     private fun getOpenAppIntent(): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
         return PendingIntent.getActivity(
             context,
             500,
@@ -621,6 +663,7 @@ class PlaylistWidgetManager @Inject constructor(
     private fun getOpenTargetIntent(item: QuickPick): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = MainActivity.ACTION_OPEN_WIDGET_TARGET
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE, item.targetType)
             putExtra(MainActivity.EXTRA_WIDGET_TARGET_ID, item.targetId)
         }

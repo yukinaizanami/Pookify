@@ -45,11 +45,13 @@ import kotlinx.coroutines.withContext
 
 /** The year's songs as a playlist, under a cover drawn for it. */
 @Composable
-fun PlaylistPage(isVisible: Boolean) {
+fun PlaylistPage(
+    isVisible: Boolean,
+    year: Int = WrappedConstants.year(),
+) {
     val manager = LocalWrappedManager.current
     val state by manager.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val year = WrappedConstants.year()
     val cover by produceState<ImageBitmap?>(null, year) {
         value = withContext(Dispatchers.Default) { WrappedCover.render(context, year, 720).asImageBitmap() }
     }

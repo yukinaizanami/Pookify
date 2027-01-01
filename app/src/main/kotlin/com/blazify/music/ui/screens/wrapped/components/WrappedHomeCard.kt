@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -115,6 +116,7 @@ private const val WALL_MARGIN = 24f
  */
 @Composable
 fun WrappedHomeCard(
+    year: Int = WrappedConstants.year(),
     ready: Boolean,
     covers: List<String>,
     minutes: Long,
@@ -125,7 +127,6 @@ fun WrappedHomeCard(
 ) {
     WrappedTheme {
         val palette = LocalWrappedPalette.current
-        val year = WrappedConstants.year()
         val container = MaterialTheme.colorScheme.surfaceContainer
         val onContainer = MaterialTheme.colorScheme.onSurface
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -231,19 +232,29 @@ fun WrappedHomeCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                androidx.compose.animation.AnimatedContent(
+                    targetState = year,
+                    label = "wrappedHomeYear",
+                ) { displayYear ->
+                    Text(
+                        text = displayYear.toString(),
+                        color = palette.accent,
+                        fontFamily = SportFamily,
+                        fontSize = 64.sp,
+                        lineHeight = 64.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
                 Text(
-                    text = year.toString(),
-                    color = palette.accent,
-                    fontFamily = SportFamily,
-                    fontSize = 64.sp,
-                    lineHeight = 64.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                Text(
-                    text = statLine(ready, minutes, topArtist),
-                    color = onContainer.copy(alpha = 0.72f),
-                    fontSize = 12.5.sp,
+                    text = if (minutes > 0) {
+                        "Your $year Wrapped is Here! Tap to View"
+                    } else {
+                        statLine(ready, minutes, topArtist)
+                    },
+                    color = onContainer.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -417,5 +428,127 @@ private fun rememberDrift(): State<Float> {
         drift.animateTo(0f, tween(DRIFT_PERIOD_MS / 2, easing = EaseInOutSine))
     }
     return drift.asState()
+}
+
+/**
+ * Automatic seasonal Home banner for Pookify Auto-Year Wrapped:
+ * - Jan 1 .. Nov 15: "Your {year} Wrapped is building... X/30 songs listened" + progress bar
+ * - Nov 16 .. Nov 30: "Your {year} Wrapped is cooking... Coming Dec 1" + total minutes teaser
+ * - Dec (<30 songs / <5 artists): "Not enough data" + Top 3 songs listened
+ */
+@Composable
+fun WrappedStatusBanner(
+    status: com.blazify.music.ui.screens.wrapped.WrappedAutoStatus,
+    onOpenHistory: () -> Unit,
+    onOpenWrapped: () -> Unit,
+) {
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    val onContainer = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val progress = (status.songsListened.toFloat() / status.targetSongs.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(ThumbnailCornerRadius * 2))
+            .background(container)
+            .clickable(role = Role.Button, onClick = if (status.phase == com.blazify.music.ui.screens.wrapped.WrappedPhase.READY) onOpenWrapped else onOpenHistory)
+            .padding(18.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(R.drawable.celebration),
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "POOKIFY · WRAPPED ${status.year}",
+                        color = accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp,
+                    )
+                }
+                androidx.compose.material3.TextButton(
+                    onClick = onOpenHistory,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                ) {
+                    Text("Archive", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            when (status.phase) {
+                com.blazify.music.ui.screens.wrapped.WrappedPhase.BUILDING -> {
+                    Text(
+                        text = "Your ${status.year} Wrapped is building... ${status.songsListened}/${status.targetSongs} songs listened",
+                        color = onContainer,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                    )
+                    Text(
+                        text = "${status.totalMinutesSoFar} min tracked • Unlocks Dec 1",
+                        color = onContainer.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                    )
+                }
+                com.blazify.music.ui.screens.wrapped.WrappedPhase.COOKING -> {
+                    Text(
+                        text = "Your ${status.year} Wrapped is cooking... Coming Dec 1",
+                        color = onContainer,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Teaser: ${status.totalMinutesSoFar} total minutes listened so far (${status.songsListened} songs)",
+                        color = accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                com.blazify.music.ui.screens.wrapped.WrappedPhase.INSUFFICIENT_DATA -> {
+                    Text(
+                        text = "Not enough data for full ${status.year} Wrapped (${status.songsListened}/${status.targetSongs} songs, ${status.uniqueArtistsCount}/5 artists)",
+                        color = onContainer,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (status.top3Fallback.isNotEmpty()) {
+                        Text(
+                            text = "Your Top ${status.top3Fallback.size}: " +
+                                status.top3Fallback.mapIndexed { idx, s -> "${idx + 1}. ${s.title}" }.joinToString("  •  "),
+                            color = onContainer.copy(alpha = 0.8f),
+                            fontSize = 12.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                com.blazify.music.ui.screens.wrapped.WrappedPhase.READY -> {
+                    Text(
+                        text = "Your ${status.year} Wrapped is Here! Tap to View",
+                        color = onContainer,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
 }
 

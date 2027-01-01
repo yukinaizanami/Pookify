@@ -10,6 +10,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import com.blazify.music.MainActivity
 import com.blazify.music.playback.MusicService
 import dagger.hilt.android.AndroidEntryPoint
@@ -54,7 +55,11 @@ class PlaylistWidgetReceiver : AppWidgetProvider() {
                     putExtra(EXTRA_TARGET_TITLE, intent.getStringExtra(EXTRA_TARGET_TITLE))
                 }
                 try {
-                    context.startService(serviceIntent)
+                    if (MusicService.isRunning) {
+                        context.startService(serviceIntent)
+                    } else {
+                        ContextCompat.startForegroundService(context, serviceIntent)
+                    }
                 } catch (e: Exception) {
                     Timber.tag(TAG).w(e, "Failed to start playlist widget target")
                     openTargetInApp(context, intent)

@@ -58,6 +58,7 @@ import com.blazify.music.db.entities.SongAlbumMap
 import com.blazify.music.db.entities.SongArtistMap
 import com.blazify.music.db.entities.SongEntity
 import com.blazify.music.db.entities.SongWithStats
+import com.blazify.music.db.entities.WrappedResultEntity
 import com.blazify.music.extensions.reversed
 import com.blazify.music.extensions.toSQLiteQuery
 import com.blazify.music.models.MediaMetadata
@@ -638,6 +639,9 @@ interface DatabaseDao {
 
     @Query("SELECT SUM(playTime) FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     fun getTotalPlayTimeInRange(fromTimeStamp: LocalDateTime, toTimeStamp: LocalDateTime): Flow<Long?>
+
+    @Query("SELECT MIN(timestamp) FROM event")
+    fun earliestEventTimestamp(): Flow<LocalDateTime?>
 
     @Query("SELECT SUM(playTime) FROM event WHERE songId = :songId")
     fun getTotalPlayTimeForSong(songId: String): Long?
@@ -2344,4 +2348,67 @@ interface DatabaseDao {
 
     @Delete
     fun delete(podcast: PodcastEntity)
+
+    // Auto-Year Pookify Wrapped methods
+
+    @Query("SELECT * FROM wrapped_results WHERE year = :year LIMIT 1")
+    fun wrappedResult(year: Int): Flow<WrappedResultEntity?>
+
+    @Query("SELECT * FROM wrapped_results ORDER BY year DESC")
+    fun allWrappedResults(): Flow<List<WrappedResultEntity>>
+
+    @Upsert
+    fun upsertWrappedResult(result: WrappedResultEntity)
+
+    @Query("UPDATE wrapped_results SET isLocked = 1 WHERE year < :year")
+    fun lockWrappedYearsBefore(year: Int)
+
+    @Query("SELECT DISTINCT wrappedYear FROM event WHERE wrappedYear > 0 ORDER BY wrappedYear DESC")
+    fun distinctWrappedYears(): Flow<List<Int>>
+
+    @Query("SELECT * FROM playlist WHERE name = :name LIMIT 1")
+    fun playlistByName(name: String): Flow<PlaylistEntity?>
+
+    @Transaction
+    @Query(
+        """
+        SELECT s.id, s.title, s.thumbnailUrl, s.isVideo,
+               (SELECT name FROM artist WHERE id = sam.artistId) AS artistName,
+               top_songs.playCount AS songCountListened,
+               top_songs.totalPlayTime AS timeListened
+        FROM song s
+        LEFT JOIN song_artist_map sam ON s.id = sam.songId
+        JOIN (
+            SELECT e.songId, COUNT(*) AS playCount, SUM(e.playTime) AS totalPlayTime
+            FROM event e
+            WHERE e.timestamp >= :fromTimeStamp AND e.timestamp <= :toTimeStamp AND e.playTime > 30000
+            GROUP BY e.songId
+            ORDER BY playCount DESC, totalPlayTime DESC
+            LIMIT :limit
+        ) AS top_songs ON s.id = top_songs.songId
+        GROUP BY s.id
+        ORDER BY top_songs.playCount DESC, top_songs.totalPlayTime DESC
+        """,
+    )
+    fun mostPlayedSongsByCountInRange(
+        fromTimeStamp: LocalDateTime,
+        limit: Int = 50,
+        toTimeStamp: LocalDateTime = LocalDateTime.now(),
+    ): Flow<List<SongWithStats>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT song.*
+        FROM event
+        JOIN song ON song.id = event.songId
+        WHERE event.timestamp >= :fromTimeStamp AND event.timestamp <= :toTimeStamp AND event.playTime > 30000
+        ORDER BY event.timestamp ASC
+        LIMIT 1
+        """,
+    )
+    fun firstSongInRange(
+        fromTimeStamp: LocalDateTime,
+        toTimeStamp: LocalDateTime = LocalDateTime.now(),
+    ): Flow<Song?>
 }

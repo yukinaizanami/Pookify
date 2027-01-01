@@ -711,6 +711,7 @@ fun HomeScreen(
 
     val shouldShowWrappedCard by viewModel.showWrappedCard.collectAsStateWithLifecycle()
     val wrappedState by viewModel.wrappedManager.state.collectAsStateWithLifecycle()
+    val wrappedAutoStatus by viewModel.wrappedAutoStatus.collectAsStateWithLifecycle()
     val isWrappedDataReady = wrappedState.isDataReady
     // The greeting card's Wrapped pill opens Wrapped, which ends on the year video.
     val showWrappedVideoButton by viewModel.showWrappedVideoButton.collectAsStateWithLifecycle()
@@ -1623,19 +1624,31 @@ fun HomeScreen(
                 if (selectedChip == null) {
                     item(key = "wrapped_card") {
                         AnimatedVisibility(visible = shouldShowWrappedCard) {
-                            val wallCovers =
-                                remember(wrappedState.topSongs) {
-                                    wrappedState.topSongs.map { it.thumbnailUrl }.filter { it.isNotBlank() }.distinct().take(15)
+                            when (wrappedAutoStatus.phase) {
+                                com.blazify.music.ui.screens.wrapped.WrappedPhase.READY -> {
+                                    val wallCovers =
+                                        remember(wrappedState.topSongs) {
+                                            wrappedState.topSongs.map { it.thumbnailUrl }.filter { it.isNotBlank() }.distinct().take(15)
+                                        }
+                                    com.blazify.music.ui.screens.wrapped.components.WrappedHomeCard(
+                                        year = wrappedAutoStatus.year,
+                                        ready = isWrappedDataReady,
+                                        covers = wallCovers,
+                                        minutes = wrappedState.totalMinutes,
+                                        topArtist = wrappedState.topArtists.firstOrNull()?.artist?.name,
+                                        onOpen = { navController.navigate("wrapped/${wrappedAutoStatus.year}") },
+                                        onVideo = { navController.navigate("wrapped/${wrappedAutoStatus.year}?video=true") },
+                                        onHide = { confirmHideWrapped = true },
+                                    )
                                 }
-                            com.blazify.music.ui.screens.wrapped.components.WrappedHomeCard(
-                                ready = isWrappedDataReady,
-                                covers = wallCovers,
-                                minutes = wrappedState.totalMinutes,
-                                topArtist = wrappedState.topArtists.firstOrNull()?.artist?.name,
-                                onOpen = { navController.navigate("wrapped") },
-                                onVideo = { navController.navigate("wrapped?video=true") },
-                                onHide = { confirmHideWrapped = true },
-                            )
+                                else -> {
+                                    com.blazify.music.ui.screens.wrapped.components.WrappedStatusBanner(
+                                        status = wrappedAutoStatus,
+                                        onOpenHistory = { navController.navigate("wrapped/history") },
+                                        onOpenWrapped = { navController.navigate("wrapped/${wrappedAutoStatus.year}") },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

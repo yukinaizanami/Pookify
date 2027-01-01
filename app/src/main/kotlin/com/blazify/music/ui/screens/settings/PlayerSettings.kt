@@ -123,9 +123,9 @@ fun PlayerSettings(
 ) {
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(
         AudioQualityKey,
-        defaultValue = AudioQuality.AUTO
+        defaultValue = AudioQuality.HIGH
     )
-    val (saveDataOnMobile, onSaveDataOnMobileChange) = rememberPreference(SaveDataOnMobileKey, defaultValue = true)
+    val (saveDataOnMobile, onSaveDataOnMobileChange) = rememberPreference(SaveDataOnMobileKey, defaultValue = false)
     val (videoOnMobile, onVideoOnMobileChange) = rememberPreference(VideoOnMobileKey, defaultValue = false)
     val (crossfadeEnabled, onCrossfadeEnabledChange) = rememberPreference(
         CrossfadeEnabledKey,

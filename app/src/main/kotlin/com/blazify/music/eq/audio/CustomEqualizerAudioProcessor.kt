@@ -97,11 +97,11 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         private const val TONE_BASS_HZ = 90.0
         private const val TONE_TREBLE_HZ = 10_000.0
         private const val TONE_Q = 0.707
-        private const val POWERAMP_MAKEUP_GAIN = 1.32 // +2.4 dB Poweramp DVC punch & headroom
-        private const val POWERAMP_BASS_PRESENCE_DB = 1.2
-        private const val POWERAMP_TREBLE_PRESENCE_DB = 1.2
-        private const val POWERAMP_STEREO_WIDTH = 1.08
-        private const val LIMITER_KNEE = 0.88
+        private const val POWERAMP_MAKEUP_GAIN = 1.16 // +1.29 dB clean Poweramp presence headroom without clipping
+        private const val POWERAMP_BASS_PRESENCE_DB = 1.0
+        private const val POWERAMP_TREBLE_PRESENCE_DB = 1.0
+        private const val POWERAMP_STEREO_WIDTH = 1.05
+        private const val LIMITER_KNEE = 0.94
         private const val LIMITER_HEADROOM = 1.0 - LIMITER_KNEE
         private const val CROSSFEED_CUTOFF_HZ = 700.0
         private const val CROSSFEED_FEED_LEVEL = 0.28

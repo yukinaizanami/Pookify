@@ -684,74 +684,10 @@ fun PlaylistMenu(
     val exportPlaylistStr = stringResource(R.string.export_playlist)
 
     if (showExportDialog) {
-        ExportDialog(
+        UniversalExportDialog(
+            playlistName = playlist.playlist.name,
+            tracks = com.blazify.music.utils.UniversalPlaylistExporter.fromSongs(songs),
             onDismiss = { showExportDialog = false },
-            onShare = { format ->
-                val playlistSongs =
-                    songs.map { s ->
-                        com.blazify.music.db.entities.PlaylistSong(
-                            map =
-                                com.blazify.music.db.entities.PlaylistSongMap(
-                                    songId = s.id,
-                                    playlistId = playlist.id,
-                                    position = 0,
-                                ),
-                            song = s,
-                        )
-                    }
-                val result =
-                    when (format) {
-                        "csv" -> PlaylistExporter.exportPlaylistAsCSV(context, playlist.playlist.name, playlistSongs)
-                        "m3u" -> PlaylistExporter.exportPlaylistAsM3U(context, playlist.playlist.name, playlistSongs)
-                        else -> Result.failure(IllegalArgumentException("Unknown format"))
-                    }
-                result
-                    .onSuccess { file ->
-                        val uri = getExportFileUri(context, file)
-                        val mimeType = if (format == "csv") "text/csv" else "audio/x-mpegurl"
-                        val shareIntent =
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = mimeType
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                        context.startActivity(Intent.createChooser(shareIntent, exportPlaylistStr))
-                    }.onFailure {
-                        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                    }
-                showExportDialog = false
-            },
-            onSave = { format ->
-                val playlistSongs =
-                    songs.map { s ->
-                        com.blazify.music.db.entities.PlaylistSong(
-                            map =
-                                com.blazify.music.db.entities.PlaylistSongMap(
-                                    songId = s.id,
-                                    playlistId = playlist.id,
-                                    position = 0,
-                                ),
-                            song = s,
-                        )
-                    }
-                val export =
-                    when (format) {
-                        "csv" -> PlaylistExporter.exportPlaylistAsCSV(context, playlist.playlist.name, playlistSongs)
-                        "m3u" -> PlaylistExporter.exportPlaylistAsM3U(context, playlist.playlist.name, playlistSongs)
-                        else -> Result.failure(IllegalArgumentException("Unknown format"))
-                    }
-                export
-                    .onSuccess { file ->
-                        val mimeType = if (format == "csv") "text/csv" else "audio/x-mpegurl"
-                        val save = saveToPublicDocuments(context, file, mimeType)
-                        save
-                            .onSuccess { Toast.makeText(context, R.string.export_success, Toast.LENGTH_SHORT).show() }
-                            .onFailure { Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show() }
-                    }.onFailure {
-                        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                    }
-                showExportDialog = false
-            },
         )
     }
 }

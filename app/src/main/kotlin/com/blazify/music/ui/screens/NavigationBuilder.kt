@@ -98,6 +98,7 @@ import com.blazify.music.ui.screens.settings.integrations.LastFMSettings
 import com.blazify.music.ui.screens.settings.integrations.ListenTogetherSettings
 
 import com.blazify.music.ui.screens.whatsnew.WhatsNewScreen
+import com.blazify.music.ui.screens.wrapped.WrappedHistoryScreen
 import com.blazify.music.ui.screens.wrapped.WrappedScreen
 import com.blazify.music.utils.rememberEnumPreference
 import com.blazify.music.utils.rememberPreference
@@ -562,6 +563,23 @@ fun NavGraphBuilder.navigationBuilder(
         arguments = listOf(navArgument("video") { type = NavType.BoolType; defaultValue = false }),
     ) { entry ->
         WrappedScreen(startWithVideo = entry.arguments?.getBoolean("video") == true)
+    }
+
+    composable(
+        route = "wrapped/{year}?video={video}",
+        arguments = listOf(
+            navArgument("year") { type = NavType.IntType },
+            navArgument("video") { type = NavType.BoolType; defaultValue = false },
+        ),
+    ) { entry ->
+        WrappedScreen(
+            startWithVideo = entry.arguments?.getBoolean("video") == true,
+            initialYear = entry.arguments?.getInt("year"),
+        )
+    }
+
+    composable(route = "wrapped/history") {
+        WrappedHistoryScreen()
     }
 
     composable("equalizer") {

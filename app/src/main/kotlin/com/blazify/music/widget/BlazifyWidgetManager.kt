@@ -46,10 +46,44 @@ class BlazifyWidgetManager @Inject constructor(
             .build()
     }
 
-    // Cache for album art to avoid reloading
+    private data class WidgetRenderKey(
+        val title: String,
+        val artist: String,
+        val artworkUri: String?,
+        val isPlaying: Boolean,
+        val isLiked: Boolean,
+    )
+
+    // Cache processed bitmaps so progress ticks never re-decode or re-allocate bitmaps
+    @Volatile
     private var cachedArtworkUri: String? = null
+    @Volatile
     private var cachedAlbumArt: Bitmap? = null
+    @Volatile
+    private var cachedRoundedAlbumArt: Bitmap? = null
+    @Volatile
     private var cachedCircularAlbumArt: Bitmap? = null
+    @Volatile
+    private var cachedDefaultRoundedArt: Bitmap? = null
+    @Volatile
+    private var cachedDefaultCircularArt: Bitmap? = null
+    @Volatile
+    private var lastRenderKey: WidgetRenderKey? = null
+    @Volatile
+    private var lastProgressLevel: Int = -1
+
+    suspend fun updateIdleWidgets(includePlaylist: Boolean = true) {
+        updateWidgets(
+            title = context.getString(R.string.not_playing),
+            artist = context.getString(R.string.tap_to_play),
+            artworkUri = null,
+            isPlaying = false,
+            isLiked = false,
+            duration = 0,
+            currentPosition = 0,
+            includePlaylist = includePlaylist,
+        )
+    }
 
     suspend fun updateWidgets(
         title: String,
@@ -58,80 +92,112 @@ class BlazifyWidgetManager @Inject constructor(
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long = 0,
-        currentPosition: Long = 0
+        currentPosition: Long = 0,
+        includePlaylist: Boolean = true,
     ) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
-
-        // Use cached album art if URI hasn't changed, otherwise load new one
-        val albumArt: Bitmap?
-        val circularAlbumArt: Bitmap?
-        
-        if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) {
-            albumArt = cachedAlbumArt
-            circularAlbumArt = cachedCircularAlbumArt
-        } else {
-            albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
-            circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
-            // Update cache
-            cachedArtworkUri = artworkUri
-            cachedAlbumArt = albumArt
-            cachedCircularAlbumArt = circularAlbumArt
-        }
-
-        // Update main music player widgets
-        val componentName = ComponentName(context, MusicWidgetReceiver::class.java)
-        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
-        if (widgetIds.isNotEmpty()) {
-            widgetIds.forEach { widgetId ->
-                val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                val views = createRemoteViewsForSize(
-                    options,
-                    title,
-                    artist,
-                    albumArt,
-                    isPlaying,
-                    isLiked,
-                    duration,
-                    currentPosition
-                )
-                appWidgetManager.updateAppWidget(widgetId, views)
-            }
-        }
-
-        // Update turntable widgets
+        val musicComponentName = ComponentName(context, MusicWidgetReceiver::class.java)
+        val widgetIds = appWidgetManager.getAppWidgetIds(musicComponentName)
         val turntableComponentName = ComponentName(context, TurntableWidgetReceiver::class.java)
         val turntableWidgetIds = appWidgetManager.getAppWidgetIds(turntableComponentName)
-        if (turntableWidgetIds.isNotEmpty()) {
-            val turntableViews = createTurntableRemoteViews(
-                circularAlbumArt,
-                isPlaying,
-                isLiked
-            )
-            turntableWidgetIds.forEach { widgetId ->
-                appWidgetManager.updateAppWidget(widgetId, turntableViews)
+
+        val progressLevel = if (duration > 0) {
+            ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt().coerceIn(0, 10000)
+        } else {
+            0
+        }
+        val renderKey = WidgetRenderKey(title, artist, artworkUri, isPlaying, isLiked)
+        val contentChanged = renderKey != lastRenderKey
+
+        if (widgetIds.isNotEmpty() || turntableWidgetIds.isNotEmpty()) {
+            if (!contentChanged && lastProgressLevel != -1) {
+                // Only update the progress bar via partiallyUpdateAppWidget on full MusicWidgets;
+                // compact/wide/turntable widgets have no progress bar, so skip sending Bitmaps over Binder.
+                if (widgetIds.isNotEmpty() && kotlin.math.abs(progressLevel - lastProgressLevel) >= 25) {
+                    val progressOnlyViews = RemoteViews(context.packageName, R.layout.widget_music_player).apply {
+                        setInt(R.id.widget_progress_fill, "setImageLevel", progressLevel)
+                    }
+                    widgetIds.forEach { widgetId ->
+                        val options = appWidgetManager.getAppWidgetOptions(widgetId)
+                        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+                        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+                        val isFullLayout = !(minWidth < 180 && minHeight < 100) && !(minWidth >= 180 && minHeight < 100)
+                        if (isFullLayout) {
+                            appWidgetManager.partiallyUpdateAppWidget(widgetId, progressOnlyViews)
+                        }
+                    }
+                    lastProgressLevel = progressLevel
+                }
+            } else {
+                val roundedArt: Bitmap?
+                val circularArt: Bitmap?
+
+                if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) {
+                    roundedArt = cachedRoundedAlbumArt
+                    circularArt = cachedCircularAlbumArt
+                } else {
+                    val albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
+                    roundedArt = albumArt?.let { getRoundedCornerBitmap(it, 48f) }
+                    circularArt = albumArt?.let { getCircularBitmap(it) }
+                    cachedArtworkUri = artworkUri
+                    cachedAlbumArt = albumArt
+                    cachedRoundedAlbumArt = roundedArt
+                    cachedCircularAlbumArt = circularArt
+                }
+
+                if (widgetIds.isNotEmpty()) {
+                    widgetIds.forEach { widgetId ->
+                        val options = appWidgetManager.getAppWidgetOptions(widgetId)
+                        val views = createRemoteViewsForSize(
+                            options,
+                            title,
+                            artist,
+                            roundedArt,
+                            isPlaying,
+                            isLiked,
+                            progressLevel,
+                        )
+                        appWidgetManager.updateAppWidget(widgetId, views)
+                    }
+                }
+
+                if (turntableWidgetIds.isNotEmpty()) {
+                    val turntableViews = createTurntableRemoteViews(
+                        circularArt,
+                        isPlaying,
+                        isLiked,
+                    )
+                    turntableWidgetIds.forEach { widgetId ->
+                        appWidgetManager.updateAppWidget(widgetId, turntableViews)
+                    }
+                }
+
+                lastRenderKey = renderKey
+                lastProgressLevel = progressLevel
             }
         }
 
-        playlistWidgetManager.updateWidgets(
-            title = title,
-            artist = artist,
-            artworkUri = artworkUri,
-            isPlaying = isPlaying,
-            isLiked = isLiked,
-            duration = duration,
-            currentPosition = currentPosition,
-        )
+        if (includePlaylist) {
+            playlistWidgetManager.updateWidgets(
+                title = title,
+                artist = artist,
+                artworkUri = artworkUri,
+                isPlaying = isPlaying,
+                isLiked = isLiked,
+                duration = duration,
+                currentPosition = currentPosition,
+            )
+        }
     }
 
     private fun createRemoteViewsForSize(
         options: Bundle,
         title: String,
         artist: String,
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean,
         isLiked: Boolean,
-        duration: Long,
-        currentPosition: Long
+        progressLevel: Int,
     ): RemoteViews {
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
@@ -143,15 +209,15 @@ class BlazifyWidgetManager @Inject constructor(
         return when {
             minWidth < 180 && minHeight < 100 -> {
                 // 2x2 Compact - Only play button with album art
-                createCompactSquareRemoteViews(albumArt, isPlaying)
+                createCompactSquareRemoteViews(roundedAlbumArt, isPlaying)
             }
             minWidth >= 180 && minHeight < 100 -> {
                 // 4x1 Wide - Single row with album art, song info, like and play buttons
-                createCompactWideRemoteViews(title, artist, albumArt, isPlaying, isLiked)
+                createCompactWideRemoteViews(title, artist, roundedAlbumArt, isPlaying, isLiked)
             }
             else -> {
                 // Full layout
-                createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
+                createRemoteViews(title, artist, roundedAlbumArt, isPlaying, isLiked, progressLevel)
             }
         }
     }
@@ -159,11 +225,10 @@ class BlazifyWidgetManager @Inject constructor(
     private fun createRemoteViews(
         title: String,
         artist: String,
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean,
         isLiked: Boolean,
-        duration: Long = 0,
-        currentPosition: Long = 0
+        progressLevel: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
 
@@ -172,12 +237,7 @@ class BlazifyWidgetManager @Inject constructor(
         views.setTextViewText(R.id.widget_artist_name, artist)
 
         // Set album art with rounded corners
-        if (albumArt != null) {
-            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
-            views.setImageViewBitmap(R.id.widget_album_art, roundedAlbumArt)
-        } else {
-            views.setImageViewBitmap(R.id.widget_album_art, getRoundedDefaultIcon(48f))
-        }
+        views.setImageViewBitmap(R.id.widget_album_art, roundedAlbumArt ?: getRoundedDefaultIcon(48f))
 
         // Set play/pause icon
         val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
@@ -188,12 +248,7 @@ class BlazifyWidgetManager @Inject constructor(
         views.setImageViewResource(R.id.widget_like_button, likeIcon)
 
         // Set Progress Level
-        if (duration > 0) {
-            val level = ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt()
-            views.setInt(R.id.widget_progress_fill, "setImageLevel", level)
-        } else {
-            views.setInt(R.id.widget_progress_fill, "setImageLevel", 0)
-        }
+        views.setInt(R.id.widget_progress_fill, "setImageLevel", progressLevel.coerceIn(0, 10000))
 
         // Set click intents
         views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
@@ -270,18 +325,13 @@ class BlazifyWidgetManager @Inject constructor(
     }
 
     private fun createCompactSquareRemoteViews(
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_compact_square)
 
         // Set album art with rounded corners
-        if (albumArt != null) {
-            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
-            views.setImageViewBitmap(R.id.widget_compact_album_art, roundedAlbumArt)
-        } else {
-            views.setImageViewBitmap(R.id.widget_compact_album_art, getRoundedDefaultIcon(48f))
-        }
+        views.setImageViewBitmap(R.id.widget_compact_album_art, roundedAlbumArt ?: getRoundedDefaultIcon(48f))
 
         // Set play/pause icon - using low style icons
         val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
@@ -297,7 +347,7 @@ class BlazifyWidgetManager @Inject constructor(
     private fun createCompactWideRemoteViews(
         title: String,
         artist: String,
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean,
         isLiked: Boolean
     ): RemoteViews {
@@ -308,13 +358,7 @@ class BlazifyWidgetManager @Inject constructor(
         views.setTextViewText(R.id.widget_wide_artist_name, artist)
 
         // Set album art with rounded corners (48f to match 12dp at ~4x density for 48dp view)
-        if (albumArt != null) {
-            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
-            views.setImageViewBitmap(R.id.widget_wide_album_art, roundedAlbumArt)
-        } else {
-            // Create rounded default icon
-            views.setImageViewBitmap(R.id.widget_wide_album_art, getRoundedDefaultIcon(48f))
-        }
+        views.setImageViewBitmap(R.id.widget_wide_album_art, roundedAlbumArt ?: getRoundedDefaultIcon(48f))
 
         // Set play/pause icon - using low style icons
         val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low
@@ -340,12 +384,7 @@ class BlazifyWidgetManager @Inject constructor(
         val views = RemoteViews(context.packageName, R.layout.widget_turntable)
 
         // Set circular album art - create circular default icon if no album art
-        if (circularAlbumArt != null) {
-            views.setImageViewBitmap(R.id.widget_turntable_album_art, circularAlbumArt)
-        } else {
-            // Load and make the default icon circular
-            views.setImageViewBitmap(R.id.widget_turntable_album_art, getCircularDefaultIcon())
-        }
+        views.setImageViewBitmap(R.id.widget_turntable_album_art, circularAlbumArt ?: getCircularDefaultIcon())
 
         // Set play/pause icon - using secondary color icons for turntable
         val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary
@@ -361,29 +400,31 @@ class BlazifyWidgetManager @Inject constructor(
     }
     
     private fun getCircularDefaultIcon(): Bitmap {
-        // Get the launcher icon and make it circular
+        cachedDefaultCircularArt?.let { return it }
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val size = 300
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(canvas)
-        return getCircularBitmap(bitmap)
+        return getCircularBitmap(bitmap).also { cachedDefaultCircularArt = it }
     }
     
     private fun getRoundedDefaultIcon(cornerRadius: Float): Bitmap {
-        // Get the launcher icon and make it rounded
+        cachedDefaultRoundedArt?.let { return it }
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val size = 300
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(canvas)
-        return getRoundedCornerBitmap(bitmap, cornerRadius)
+        return getRoundedCornerBitmap(bitmap, cornerRadius).also { cachedDefaultRoundedArt = it }
     }
 
     private fun getOpenAppIntent(): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
         return PendingIntent.getActivity(
             context,
             0,

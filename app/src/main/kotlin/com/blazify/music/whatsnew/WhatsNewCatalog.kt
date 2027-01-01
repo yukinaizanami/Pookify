@@ -102,6 +102,50 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
+                version = "0.0.18",
+                entries =
+                    listOf(
+                        FeatureEntry(
+                            id = "universal_playlist_cross_share",
+                            heading = R.string.whats_new_universal_export_title,
+                            description = R.string.whats_new_universal_export_desc,
+                            demo = DemoId.PLAYLIST_IMPORT,
+                            icon = R.drawable.share,
+                            kind = FeatureKind.NEW,
+                        ),
+                        FeatureEntry(
+                            id = "auto_year_wrapped_forever",
+                            heading = R.string.whats_new_auto_wrapped_title,
+                            description = R.string.whats_new_auto_wrapped_desc,
+                            demo = DemoId.WRAPPED,
+                            icon = R.drawable.celebration,
+                            kind = FeatureKind.NEW,
+                        ),
+                    ),
+            ),
+            WhatsNewRelease(
+                version = "0.0.17",
+                entries =
+                    listOf(
+                        FeatureEntry(
+                            id = "high_audio_default",
+                            heading = R.string.whats_new_high_audio_default_title,
+                            description = R.string.whats_new_high_audio_default_desc,
+                            demo = DemoId.EQUALIZER,
+                            icon = R.drawable.graphic_eq,
+                            kind = FeatureKind.IMPROVED,
+                        ),
+                        FeatureEntry(
+                            id = "widget_smooth_fix",
+                            heading = R.string.whats_new_widget_smooth_title,
+                            description = R.string.whats_new_widget_smooth_desc,
+                            demo = DemoId.KEEPS_PLAYING,
+                            icon = R.drawable.queue_music,
+                            kind = FeatureKind.FIXED,
+                        ),
+                    ),
+            ),
+            WhatsNewRelease(
                 version = "0.0.16",
                 entries =
                     listOf(

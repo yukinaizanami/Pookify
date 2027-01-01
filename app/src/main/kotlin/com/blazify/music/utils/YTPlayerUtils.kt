@@ -336,7 +336,7 @@ object YTPlayerUtils {
 
     // Settings → Player → Save data on mobile networks. Only changes Auto quality.
     @Volatile
-    var saveDataOnMobile: Boolean = true
+    var saveDataOnMobile: Boolean = false
 
     /**
      * Told when the session identity has to be replaced, so it can be kept.
@@ -1323,6 +1323,7 @@ object YTPlayerUtils {
                             else -> 0
                         }
                     }.thenBy { it.audioChannels ?: 2 }
+                        .thenBy { it.isOriginal }
                         .thenBy { scoreCodec(it.mimeType) }
                         .thenBy { it.bitrate }
                 )

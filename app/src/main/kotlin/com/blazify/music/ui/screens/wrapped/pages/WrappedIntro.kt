@@ -38,13 +38,16 @@ import kotlinx.coroutines.delay
 
 /** The opening page: the flame, BLAZIFY, the year in fire and WRAPPED. */
 @Composable
-fun WrappedIntro(onNext: () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+fun WrappedIntro(
+    year: Int = WrappedConstants.year(),
+    onNext: () -> Unit,
+) {
+    var visible by remember(year) { mutableStateOf(false) }
+    LaunchedEffect(year) {
         delay(150)
         visible = true
     }
-    val year = WrappedConstants.year().toString()
+    val yearText = year.toString()
 
     WrappedPage(particles = 18) {
         Column(
@@ -62,7 +65,7 @@ fun WrappedIntro(onNext: () -> Unit) {
                     letterSpacing = 9.sp,
                 )
             }
-            Reveal(visible, 450) { ScoreNumber(text = year, play = visible, maxSize = 132, color = WrappedColors.Accent, stripe = false, durationMillis = 1800) }
+            Reveal(visible, 450) { ScoreNumber(text = yearText, play = visible, maxSize = 132, color = WrappedColors.Accent, stripe = false, durationMillis = 1800) }
             Reveal(visible, 650) {
                 Text(
                     text = stringResource(R.string.wrapped_group_title).uppercase(),

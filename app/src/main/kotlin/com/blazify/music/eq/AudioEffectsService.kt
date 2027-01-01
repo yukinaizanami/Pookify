@@ -177,7 +177,7 @@ class AudioEffectsService @Inject constructor(
         const val EFFECT_PRIORITY = 1
         const val MAX_STRENGTH = 1000
         const val MAX_LOUDNESS_MB = 1500
-        const val DEFAULT_LOUDNESS_MB = 300
+        const val DEFAULT_LOUDNESS_MB = 0
         const val KEY_BASS = "bass_boost"
         const val KEY_VIRTUAL = "virtualizer"
         const val KEY_REVERB = "reverb_preset"
@@ -189,5 +189,5 @@ data class AudioEffectsState(
     val bassBoost: Int = 0,
     val virtualizer: Int = 0,
     val reverbPreset: Int = 0,
-    val loudnessBoostMb: Int = 300,
+    val loudnessBoostMb: Int = 0,
 )

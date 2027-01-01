@@ -261,61 +261,10 @@ fun LocalPlaylistMenu(
     Material3MenuGroup(items = menuItems)
 
     if (showExportDialog) {
-        ExportDialog(
+        UniversalExportDialog(
+            playlistName = playlist.playlist.name,
+            tracks = com.blazify.music.utils.UniversalPlaylistExporter.fromPlaylistSongs(songs),
             onDismiss = { setShowExportDialog(false) },
-            onShare = { format ->
-                coroutineScope.launch {
-                    val result =
-                        when (format) {
-                            "csv" -> PlaylistExporter.exportPlaylistAsCSV(localContext, playlist.playlist.name, songs)
-                            "m3u" -> PlaylistExporter.exportPlaylistAsM3U(localContext, playlist.playlist.name, songs)
-                            else -> Result.failure(IllegalArgumentException("Unknown format"))
-                        }
-                    result
-                        .onSuccess { file ->
-                            val uri = getExportFileUri(localContext, file)
-                            val mimeType =
-                                when (format) {
-                                    "csv" -> "text/csv"
-                                    "m3u" -> "audio/x-mpegurl"
-                                    else -> "*/*"
-                                }
-                            shareExportFile(localContext, uri, mimeType)
-                        }.onFailure {
-                            Toast.makeText(localContext, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                        }
-                }
-                onDismiss()
-            },
-            onSave = { format ->
-                coroutineScope.launch {
-                    val exportResult =
-                        when (format) {
-                            "csv" -> PlaylistExporter.exportPlaylistAsCSV(localContext, playlist.playlist.name, songs)
-                            "m3u" -> PlaylistExporter.exportPlaylistAsM3U(localContext, playlist.playlist.name, songs)
-                            else -> Result.failure(IllegalArgumentException("Unknown format"))
-                        }
-                    exportResult
-                        .onSuccess { file ->
-                            val mimeType =
-                                when (format) {
-                                    "csv" -> "text/csv"
-                                    "m3u" -> "audio/x-mpegurl"
-                                    else -> "application/octet-stream"
-                                }
-                            val saveResult = saveToPublicDocuments(localContext, file, mimeType)
-                            saveResult
-                                .onSuccess {
-                                    Toast.makeText(localContext, R.string.export_success, Toast.LENGTH_SHORT).show()
-                                }.onFailure {
-                                    Toast.makeText(localContext, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                                }
-                        }.onFailure {
-                            Toast.makeText(localContext, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                        }
-                }
-                onDismiss()
-            },
         )
     }
 }
@@ -449,61 +398,10 @@ fun AutoPlaylistMenu(
                 )
             }
 
-        ExportDialog(
+        UniversalExportDialog(
+            playlistName = playlistName,
+            tracks = com.blazify.music.utils.UniversalPlaylistExporter.fromPlaylistSongs(playlistSongs),
             onDismiss = { setShowExportDialog(false) },
-            onShare = { format ->
-                coroutineScope.launch {
-                    val result =
-                        when (format) {
-                            "csv" -> PlaylistExporter.exportPlaylistAsCSV(localContext, playlistName, playlistSongs)
-                            "m3u" -> PlaylistExporter.exportPlaylistAsM3U(localContext, playlistName, playlistSongs)
-                            else -> Result.failure(IllegalArgumentException("Unknown format"))
-                        }
-                    result
-                        .onSuccess { file ->
-                            val uri = getExportFileUri(localContext, file)
-                            val mimeType =
-                                when (format) {
-                                    "csv" -> "text/csv"
-                                    "m3u" -> "audio/x-mpegurl"
-                                    else -> "*/*"
-                                }
-                            shareExportFile(localContext, uri, mimeType)
-                        }.onFailure {
-                            Toast.makeText(localContext, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                        }
-                }
-                onDismiss()
-            },
-            onSave = { format ->
-                coroutineScope.launch {
-                    val exportResult =
-                        when (format) {
-                            "csv" -> PlaylistExporter.exportPlaylistAsCSV(localContext, playlistName, playlistSongs)
-                            "m3u" -> PlaylistExporter.exportPlaylistAsM3U(localContext, playlistName, playlistSongs)
-                            else -> Result.failure(IllegalArgumentException("Unknown format"))
-                        }
-                    exportResult
-                        .onSuccess { file ->
-                            val mimeType =
-                                when (format) {
-                                    "csv" -> "text/csv"
-                                    "m3u" -> "audio/x-mpegurl"
-                                    else -> "application/octet-stream"
-                                }
-                            val saveResult = saveToPublicDocuments(localContext, file, mimeType)
-                            saveResult
-                                .onSuccess {
-                                    Toast.makeText(localContext, R.string.export_success, Toast.LENGTH_SHORT).show()
-                                }.onFailure {
-                                    Toast.makeText(localContext, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                                }
-                        }.onFailure {
-                            Toast.makeText(localContext, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                        }
-                }
-                onDismiss()
-            },
         )
     }
 }

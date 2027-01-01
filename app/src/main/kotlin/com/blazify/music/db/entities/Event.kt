@@ -30,4 +30,5 @@ data class Event(
     @ColumnInfo(index = true) val songId: String,
     val timestamp: LocalDateTime,
     val playTime: Long,
+    @ColumnInfo(defaultValue = "0") val wrappedYear: Int = LocalDateTime.now().year,
 )

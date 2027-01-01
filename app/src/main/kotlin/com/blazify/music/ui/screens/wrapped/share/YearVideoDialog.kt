@@ -130,8 +130,8 @@ fun YearVideoDialog(
     val made = remember { mutableStateMapOf<YearVideoTheme, Boolean>() }
     var previewsDone by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        val d = runCatching { maker.load(state, WrappedConstants.year()) }.onFailure { Timber.tag("YearVideo").e(it) }.getOrNull()
+    LaunchedEffect(state.year) {
+        val d = runCatching { maker.load(state, state.year) }.onFailure { Timber.tag("YearVideo").e(it) }.getOrNull()
         if (d == null) {
             stage = if (state.topSongs.size < 5) Stage.NotEnough else Stage.Failed
             return@LaunchedEffect
@@ -238,7 +238,7 @@ fun YearVideoDialog(
                             Column(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    "POOKIFY · " + stringResource(R.string.wrapped_group_title).uppercase() + " " + WrappedConstants.year(),
+                                    "POOKIFY · " + stringResource(R.string.wrapped_group_title).uppercase() + " " + state.year,
                                     color = Amber,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,

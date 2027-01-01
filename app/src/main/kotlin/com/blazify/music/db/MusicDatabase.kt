@@ -45,6 +45,7 @@ import com.blazify.music.db.entities.SongEntity
 import com.blazify.music.db.entities.SortedSongAlbumMap
 import com.blazify.music.db.entities.SortedSongArtistMap
 import com.blazify.music.db.entities.SpeedDialItem
+import com.blazify.music.db.entities.WrappedResultEntity
 import com.blazify.music.extensions.toSQLiteQuery
 import timber.log.Timber
 import java.io.File
@@ -132,13 +133,14 @@ class MusicDatabase(
         SpeedDialItem::class,
         PodcastEntity::class,
         LocalTagOverride::class,
+        WrappedResultEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,
         SortedSongAlbumMap::class,
         PlaylistSongMapPreview::class,
     ],
-    version = 40,
+    version = 41,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3),
@@ -223,6 +225,7 @@ abstract class InternalDatabase : RoomDatabase() {
                     MIGRATION_21_24,
                     MIGRATION_22_24,
                     MIGRATION_24_25,
+                    MIGRATION_40_41,
                 ).fallbackToDestructiveMigration()
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .setTransactionExecutor(
@@ -843,6 +846,50 @@ class Migration23To24 : AutoMigrationSpec {
         }
     }
 }
+
+val MIGRATION_40_41 =
+    object : Migration(40, 41) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            var hasWrappedYear = false
+            db.query("PRAGMA table_info('event')").use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIndex >= 0 && cursor.getString(nameIndex) == "wrappedYear") {
+                        hasWrappedYear = true
+                        break
+                    }
+                }
+            }
+            if (!hasWrappedYear) {
+                db.execSQL("ALTER TABLE `event` ADD COLUMN `wrappedYear` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE `event` SET `wrappedYear` = CAST(strftime('%Y', `timestamp` / 1000, 'unixepoch', 'localtime') AS INTEGER) WHERE `wrappedYear` = 0",
+                )
+            }
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `wrapped_results` (
+                    `year` INTEGER NOT NULL,
+                    `userId` TEXT NOT NULL,
+                    `totalMinutes` INTEGER NOT NULL,
+                    `topSongs` TEXT NOT NULL,
+                    `topArtists` TEXT NOT NULL,
+                    `soundStatus` TEXT NOT NULL,
+                    `firstSong` TEXT NOT NULL,
+                    `uniqueSongCount` INTEGER NOT NULL,
+                    `uniqueArtistCount` INTEGER NOT NULL,
+                    `topSongName` TEXT NOT NULL,
+                    `topArtistName` TEXT NOT NULL,
+                    `topArtistThumb` TEXT NOT NULL,
+                    `isFullWrapped` INTEGER NOT NULL,
+                    `isLocked` INTEGER NOT NULL,
+                    `generatedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`year`)
+                )
+                """.trimIndent(),
+            )
+        }
+    }
 
 val MIGRATION_24_25 =
     object : Migration(24, 25) {

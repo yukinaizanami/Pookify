@@ -1,5 +1,17 @@
 [
   {
+    "tagName": "v0.0.18",
+    "versionName": "0.0.18",
+    "releaseDate": "2027-01-01T08:00:00Z",
+    "description": "## Highlights\n- **Universal Playlist Cross-Share & Export:** Send any Pookify playlist to **YouTube Music, Spotify, Apple Music, Tidal, Deezer, JioSaavn, Gaana, Amazon Music, SoundCloud, or Qobuz** — with live direct track-link & ISRC resolution, instant YouTube batch playlist URLs, Universal Web QR Hub (`yukinaizanami.github.io/pookify/share.html`), and `.csv` / `.m3u8` / `.xspf` / `.txt` exports.\n- **Forever Auto-Year Pookify Wrapped (2027, 2028, 2029+):** Dynamic local-timezone engine tracks plays (`>30s`, skipping Private Mode) with `wrappedYear`, shows automatic Building (`Jan 1–Nov 15`, X/30 songs), Cooking (`Nov 16–30`, minutes teaser), and Dec 1 auto-generation (`wrapped_results` table + non-duplicate `"Your Top Songs {year}"` Top 50 playlist + notification), locks past years automatically on Jan 1 into `/wrapped/history`, and includes **Settings > Developer > Simulate Dec 1**."
+  },
+  {
+    "tagName": "v0.0.17",
+    "versionName": "0.0.17",
+    "releaseDate": "2027-01-01T07:30:00Z",
+    "description": "## Highlights\n- **Spotify-Style Wrapped Trigger & Smooth Year Switching:** Pookify Wrapped now triggers automatically from Nov 29 – Jan 14 (and via Settings anytime), updates reactively across year rollovers, and animates smoothly when switching between years in Wrapped.\n- **Search in Pookify Music:** Updated search bar prompt from YouTube Music to **Search in Pookify music**.\n- **Home Screen Widget Fixes & Smoothness:** Widgets immediately bind controls when added or rebooted, safely start playback on Android 12+, cache rounded/circular bitmaps, and use partial progress updates instead of re-sending images over Binder every second.\n- **Cleaner Default Audio Quality:** Default stream quality set to **High** (with mobile data throttle off by default), removed stacked AudioFlinger loudness boost (`0 dB` default), and tuned 64-bit Poweramp DSP & soft-knee limiter headroom (`0.94` knee, `+1.29 dB` makeup) so music sounds crisp without clipping."
+  },
+  {
     "tagName": "v0.0.16",
     "versionName": "0.0.16",
     "releaseDate": "2026-12-31T13:15:00Z",

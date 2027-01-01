@@ -9,31 +9,59 @@ package com.blazify.music.ui.screens.wrapped
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Month
+import java.time.ZoneId
+
+enum class WrappedPhase {
+    BUILDING,
+    COOKING,
+    READY,
+    INSUFFICIENT_DATA,
+}
 
 /**
- * Which year Wrapped looks back on, and when it is offered.
- *
- * The year used to be fixed to 2025, so once that season ended Wrapped never came back. Now
- * December looks back on the year that is ending, and every other month on the last full year.
- * The Home card is offered through January 4, then disappears on January 5.
+ * Dynamic forever Auto-Year Pookify Wrapped schedule (2027, 2028, 2029, ...):
+ * - Tracking Window: Jan 1, Y 00:00:00 -> Nov 15, Y 23:59:59 (user's local timezone)
+ * - Cooking Teaser:  Nov 16 -> Nov 30, Y
+ * - Wrapped Season:  Dec 1 -> Dec 31, Y
+ * - Archive Lock:    Jan 1, Y+1 (previous year becomes read-only archive, fresh year starts)
  */
 object WrappedConstants {
-    fun year(today: LocalDate = LocalDate.now()): Int =
-        if (today.month == Month.DECEMBER) today.year else today.year - 1
+    const val MIN_UNIQUE_SONGS = 30
+    const val MIN_UNIQUE_ARTISTS = 5
+    const val TOP_PLAYLIST_LIMIT = 50
+    const val COUNTED_MIN_PLAY_MS = 30_000L
 
-    fun isSeason(today: LocalDate = LocalDate.now()): Boolean =
-        today.month == Month.DECEMBER || (today.month == Month.JANUARY && today.dayOfMonth < 5)
+    fun localToday(): LocalDate = LocalDate.now(ZoneId.systemDefault())
 
-    /**
-     * When Home's greeting card offers the year video: all of December and the first two days of
-     * January, whether or not the Wrapped card was closed.
-     */
-    fun isVideoSeason(today: LocalDate = LocalDate.now()): Boolean =
-        today.month == Month.DECEMBER || (today.month == Month.JANUARY && today.dayOfMonth <= 2)
+    fun year(today: LocalDate = localToday()): Int = today.year
 
-    fun playlistName(year: Int): String = "Pookify $year"
+    fun phase(today: LocalDate = localToday()): WrappedPhase =
+        when {
+            today.monthValue < Month.NOVEMBER.value ||
+                (today.month == Month.NOVEMBER && today.dayOfMonth <= 15) -> WrappedPhase.BUILDING
+            today.month == Month.NOVEMBER -> WrappedPhase.COOKING
+            else -> WrappedPhase.READY
+        }
 
-    fun start(year: Int): LocalDateTime = LocalDateTime.of(year, 1, 1, 0, 0, 0)
+    fun isSeason(today: LocalDate = localToday()): Boolean = today.month == Month.DECEMBER
 
-    fun end(year: Int): LocalDateTime = LocalDateTime.of(year, 12, 31, 23, 59, 59)
+    fun isVideoSeason(today: LocalDate = localToday()): Boolean = today.month == Month.DECEMBER
+
+    fun trackingStart(year: Int): LocalDateTime = LocalDateTime.of(year, 1, 1, 0, 0, 0)
+
+    fun trackingEnd(year: Int): LocalDateTime = LocalDateTime.of(year, 11, 15, 23, 59, 59)
+
+    fun generationDate(year: Int): LocalDateTime = LocalDateTime.of(year, 12, 1, 0, 0, 0)
+
+    fun availableUntil(year: Int): LocalDateTime = LocalDateTime.of(year, 12, 31, 23, 59, 59)
+
+    fun autoPlaylistName(year: Int): String = "Your Top Songs $year"
+
+    fun playlistName(year: Int): String = autoPlaylistName(year)
+
+    fun youtubePlaybackUrl(songId: String): String = "https://music.youtube.com/watch?v=$songId"
+
+    fun start(year: Int): LocalDateTime = trackingStart(year)
+
+    fun end(year: Int): LocalDateTime = availableUntil(year)
 }

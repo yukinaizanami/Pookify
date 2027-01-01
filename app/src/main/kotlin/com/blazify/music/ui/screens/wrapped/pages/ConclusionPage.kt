@@ -33,6 +33,7 @@ import com.blazify.music.ui.screens.wrapped.components.WrappedSubline
 @Composable
 fun ConclusionPage(
     isVisible: Boolean,
+    year: Int = WrappedConstants.year(),
     onClose: () -> Unit,
     onMakeVideo: () -> Unit = {},
 ) {
@@ -55,7 +56,7 @@ fun ConclusionPage(
         Spacer(Modifier.height(6.dp))
         Reveal(shown, 600) {
             Text(
-                text = "POOKIFY · " + stringResource(R.string.wrapped_group_title).uppercase() + " " + WrappedConstants.year(),
+                text = "POOKIFY · " + stringResource(R.string.wrapped_group_title).uppercase() + " " + year,
                 color = WrappedColors.Accent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,

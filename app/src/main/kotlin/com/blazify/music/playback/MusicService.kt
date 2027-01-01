@@ -1058,7 +1058,7 @@ class MusicService :
         audioQuality = startupPrefs!![AudioQualityKey]?.let { value ->
             if (value == "VERY_HIGH") com.blazify.music.constants.AudioQuality.HIGH
             else com.blazify.music.constants.AudioQuality.entries.find { it.name == value }
-        } ?: com.blazify.music.constants.AudioQuality.AUTO
+        } ?: com.blazify.music.constants.AudioQuality.HIGH
         playerVolume = MutableStateFlow((startupPrefs!![PlayerVolumeKey] ?: 1f).coerceIn(0f, 1f))
 
         initializeCast()
@@ -1117,7 +1117,7 @@ class MusicService :
                     it[AudioQualityKey]?.let { value ->
                         if (value == "VERY_HIGH") com.blazify.music.constants.AudioQuality.HIGH
                         else com.blazify.music.constants.AudioQuality.entries.find { it.name == value }
-                    } ?: com.blazify.music.constants.AudioQuality.AUTO
+                    } ?: com.blazify.music.constants.AudioQuality.HIGH
                 }.distinctUntilChanged()
                 .collect { newQuality ->
                     val oldQuality = audioQuality
@@ -1140,8 +1140,8 @@ class MusicService :
 
                     songUrlCache.remove(mediaId)
 
-                    // CRITICAL: Clear caches synchronously to prevent format parsing errors
-                    runBlocking(Dispatchers.IO) {
+                    // Clear caches off main thread without blocking the coroutine dispatcher.
+                    withContext(Dispatchers.IO) {
                         try {
                             playerCache.removeResource(mediaId)
                             // A finished download is the person's own copy: it stays, and keeps
@@ -1722,7 +1722,7 @@ class MusicService :
             dataStore.data.map { it[BlockedArtistsKey] ?: emptySet() }.distinctUntilChanged().collect { cachedBlockedArtists = it }
         }
         scope.launch {
-            dataStore.data.map { it[SaveDataOnMobileKey] ?: true }.distinctUntilChanged().collect { YTPlayerUtils.saveDataOnMobile = it }
+            dataStore.data.map { it[SaveDataOnMobileKey] ?: false }.distinctUntilChanged().collect { YTPlayerUtils.saveDataOnMobile = it }
         }
         scope.launch {
             // In a car the setting is set aside: a car plays only the app that holds the sound,
@@ -6252,19 +6252,22 @@ class MusicService :
         playbackStats: PlaybackStats,
     ) {
         val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
-        val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
+        val historyDurationMs = maxOf(dataStore[HistoryDuration]?.times(1000f)?.toLong() ?: 30_000L, 30_001L)
 
-        if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
+        if (playbackStats.totalPlayTimeMs > 30_000L &&
+            playbackStats.totalPlayTimeMs >= historyDurationMs &&
             !dataStore.get(PauseListenHistoryKey, false)
         ) {
+            val nowLocal = LocalDateTime.now()
             database.query {
                 incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
                 try {
                     insert(
                         Event(
                             songId = mediaItem.mediaId,
-                            timestamp = LocalDateTime.now(),
+                            timestamp = nowLocal,
                             playTime = playbackStats.totalPlayTimeMs,
+                            wrappedYear = nowLocal.year,
                         ),
                     )
                 } catch (_: SQLException) {
@@ -6728,7 +6731,14 @@ class MusicService :
             }
 
             MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
-                if (player.isPlaying) player.pause() else player.play()
+                if (player.isPlaying) {
+                    player.pause()
+                } else {
+                    if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
+                        player.prepare()
+                    }
+                    player.play()
+                }
                 updateWidgetUI(player.isPlaying)
             }
 

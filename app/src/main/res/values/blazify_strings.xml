@@ -1636,6 +1636,14 @@
 
     <string name="whats_new_poweramp_eq_title">Poweramp-style <annotation type="accent">32-band EQ</annotation> &amp; tone knobs</string>
     <string name="whats_new_poweramp_eq_desc">Switch between 10-band and 32-band ISO (16 Hz – 20 kHz) with dedicated Bass/Treble shelves, stereo width, L/R balance, headphone crossfeed, and anti-clip limiter.</string>
+    <string name="whats_new_universal_export_title"><annotation type="accent">Universal Cross-Share</annotation> to any app</string>
+    <string name="whats_new_universal_export_desc">Send any Pookify playlist to Spotify, Apple Music, YouTube Music, Tidal, Deezer, JioSaavn, Gaana, Amazon Music, SoundCloud, or Qobuz — with resolved links, ISRC CSV, M3U8, XSPF, and QR web hub.</string>
+    <string name="whats_new_auto_wrapped_title">Forever <annotation type="accent">Auto-Year Wrapped</annotation> &amp; Archive</string>
+    <string name="whats_new_auto_wrapped_desc">Tracks automatically Jan 1–Nov 15, teases Nov 16–30, unlocks Dec 1 with Your Top Songs playlist, and archives prior years smoothly forever.</string>
+    <string name="whats_new_high_audio_default_title"><annotation type="accent">Studio-clean audio</annotation> &amp; High quality default</string>
+    <string name="whats_new_high_audio_default_desc">Streams default to High quality without hidden mobile throttling, and the 64-bit Poweramp DSP + soft-knee limiter are tuned for crisp clarity without clipping.</string>
+    <string name="whats_new_widget_smooth_title">Faster, reliable <annotation type="accent">home screen widgets</annotation></string>
+    <string name="whats_new_widget_smooth_desc">Widgets bind controls right away when placed, start playback safely on modern Android, and update progress without lag or bitmap reload flicker.</string>
     <string name="whats_new_fidelity_sp_title">Live <annotation type="accent">Fidelity &amp; SP Score</annotation> telemetry</string>
     <string name="whats_new_fidelity_sp_desc">Inspect genuine source Fidelity alongside live Signal Path Score — tracking 64-bit/32-bit Float DSP, USB DAC or Bluetooth routes, clock matching, and headroom.</string>
     <string name="whats_new_usb_dac_title"><annotation type="accent">USB DAC</annotation>, AAudio &amp; Hi-Res buffer</string>
