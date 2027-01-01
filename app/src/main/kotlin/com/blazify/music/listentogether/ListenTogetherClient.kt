@@ -628,7 +628,10 @@ class ListenTogetherClient
         private fun normalizeServerUrl(url: String): String {
             val trimmed = url.trim()
             if (trimmed.isEmpty()) return DEFAULT_SERVER_URL
-            return if (trimmed.contains("metroserver.meowery.eu", ignoreCase = true)) {
+            return if (
+                trimmed.contains("metroserver.meowery.eu", ignoreCase = true) ||
+                trimmed.contains("blazify-together.onrender.com", ignoreCase = true)
+            ) {
                 DEFAULT_SERVER_URL
             } else {
                 trimmed
@@ -695,13 +698,20 @@ class ListenTogetherClient
             _connectionState.value = ConnectionState.CONNECTING
             serverClock.reset()
             evaluateBackgroundDisconnectPolicy("connect")
-            log(LogLevel.INFO, "Connecting to server", getServerUrl())
+            val targetUrl = getServerUrl()
+            log(LogLevel.INFO, "Connecting to server", targetUrl)
 
+            val userAgent =
+                if (targetUrl.contains("blazify-together.onrender.com", ignoreCase = true)) {
+                    "com.blazify.music"
+                } else {
+                    context.packageName
+                }
             val request =
                 Request
                     .Builder()
-                    .url(getServerUrl())
-                    .header("User-Agent", context.packageName)
+                    .url(targetUrl)
+                    .header("User-Agent", userAgent)
                     .build()
 
             webSocket =

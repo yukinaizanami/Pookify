@@ -147,15 +147,15 @@ class WhatsNewGateTest {
         val coreIds = WhatsNewCatalog.coreFeatures.map { it.id }
         assertEquals(coreIds.distinct(), coreIds)
 
-        val currentUpTo = WhatsNewCatalog.latestUpTo("0.0.23")
-        assertEquals(listOf("0.0.23"), currentUpTo.map { it.version })
+        val currentUpTo = WhatsNewCatalog.latestUpTo("0.0.24")
+        assertEquals(listOf("0.0.24"), currentUpTo.map { it.version })
         val decision = WhatsNewGate.decide(
-            stored = "0.0.22",
-            current = "0.0.23",
+            stored = "0.0.23",
+            current = "0.0.24",
             freshInstall = false,
             onboardingDone = true,
             releases = WhatsNewCatalog.releases,
         )
-        assertEquals(listOf("0.0.23"), decision.show.map { it.version })
+        assertEquals(listOf("0.0.24"), decision.show.map { it.version })
     }
 }

@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.24",
+    "versionName": "0.0.24",
+    "releaseDate": "2027-01-01T18:15:00Z",
+    "description": "## Highlights\n- **Pookify Together Fix & GitHub Pages Invite Link:** Fixed room creation (`host_not_allowed` on legacy Render server) by unifying Android and Desktop on `wss://metroserverx.meowery.eu/ws` (with automatic migration and fallback compatibility), and updated invite links to `https://yukinaizanami.github.io/pookify/listen?code=...` (hosted live on GitHub Pages and matching Android deep links)."
+  },
+  {
     "tagName": "v0.0.23",
     "versionName": "0.0.23",
     "releaseDate": "2027-01-01T14:30:00Z",

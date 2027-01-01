@@ -17,24 +17,22 @@ data class ListenTogetherServer(
     val operator: String
 )
 
-// Blazify's own server comes first and is the default. The community server
-// it borrowed until now allows only clients on its list to host rooms, and
-// since September Blazify was not on it: every "Create room" was refused.
-// The Meowery stays as a choice — joining its rooms still works from here.
+// The Meowery allows Pookify (com.pookify.music) and Pookify-Desktop to host and join rooms
+// together on the same shared default server. Legacy Render server remains as secondary fallback.
 object ListenTogetherServers {
     private const val ServersJson = """
         [
           {
-            "name": "Pookify",
-            "url": "wss://blazify-together.onrender.com/ws",
-            "location": "Singapore",
-            "operator": "Rajendra Pandey"
-          },
-          {
-            "name": "The Meowery",
+            "name": "The Meowery (Pookify Default)",
             "url": "wss://metroserverx.meowery.eu/ws",
             "location": "Poland",
             "operator": "Nyx"
+          },
+          {
+            "name": "Pookify Fallback",
+            "url": "wss://blazify-together.onrender.com/ws",
+            "location": "Singapore",
+            "operator": "Rajendra Pandey"
           }
         ]
     """

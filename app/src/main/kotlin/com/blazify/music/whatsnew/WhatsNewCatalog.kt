@@ -102,6 +102,20 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
+                version = "0.0.24",
+                entries =
+                    listOf(
+                        FeatureEntry(
+                            id = "pookify_together_server_and_invite_fix",
+                            heading = R.string.whats_new_together_fix_title,
+                            description = R.string.whats_new_together_fix_desc,
+                            demo = DemoId.TOGETHER,
+                            icon = R.drawable.group_add,
+                            kind = FeatureKind.FIXED,
+                        ),
+                    ),
+            ),
+            WhatsNewRelease(
                 version = "0.0.23",
                 entries =
                     listOf(
