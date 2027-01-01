@@ -102,6 +102,20 @@ object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> =
         listOf(
             WhatsNewRelease(
+                version = "0.0.19",
+                entries =
+                    listOf(
+                        FeatureEntry(
+                            id = "clean_home_and_cross_share_fix",
+                            heading = R.string.whats_new_clean_home_export_title,
+                            description = R.string.whats_new_clean_home_export_desc,
+                            demo = DemoId.PLAYLIST_IMPORT,
+                            icon = R.drawable.share,
+                            kind = FeatureKind.IMPROVED,
+                        ),
+                    ),
+            ),
+            WhatsNewRelease(
                 version = "0.0.18",
                 entries =
                     listOf(

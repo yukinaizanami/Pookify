@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -68,6 +70,9 @@ object SpotifyTrackCache {
     private val spotifyLookupAttempted = ConcurrentHashMap.newKeySet<String>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val persistQueued = AtomicBoolean(false)
+    private val mbMutex = Mutex()
+    @Volatile
+    private var lastMbRequestMs = 0L
 
     @Volatile
     private var initialized = false
@@ -205,6 +210,7 @@ object SpotifyTrackCache {
         songId: String,
         artist: String,
         title: String,
+        retryIfMissed: Boolean = false,
     ): String? {
         if (songId.isBlank() || title.isBlank()) return null
         get(songId, artist, title)?.spotifyId?.takeIf { it.length == 22 }?.let { cachedId ->
@@ -214,32 +220,37 @@ object SpotifyTrackCache {
             }
             return cachedId
         }
-        if (!spotifyLookupAttempted.add(songId)) return null
+        if (!retryIfMissed && !spotifyLookupAttempted.add(songId)) return null
 
         val cleanTitle = title.replace(JUNK_SUFFIX, "").trim().ifBlank { title }
         val cleanArtist = artist.replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "").trim()
 
-        // 1. MusicBrainz recording url-rels lookup
-        val mbId = runCatching {
-            val luceneQuery = buildString {
-                append("recording:\"")
-                append(cleanTitle.replace("\"", ""))
-                append('"')
-                if (cleanArtist.isNotBlank() && cleanArtist != "Unknown Artist") {
-                    append(" AND artist:\"")
-                    append(cleanArtist.replace("\"", ""))
+        // 1. MusicBrainz recording url-rels lookup (paced to ~1 req/s so batch exports avoid 503)
+        val mbId = mbMutex.withLock {
+            val waitMs = 1_100L - (System.currentTimeMillis() - lastMbRequestMs)
+            if (waitMs > 0) delay(waitMs)
+            lastMbRequestMs = System.currentTimeMillis()
+            runCatching {
+                val luceneQuery = buildString {
+                    append("recording:\"")
+                    append(cleanTitle.replace("\"", ""))
                     append('"')
+                    if (cleanArtist.isNotBlank() && cleanArtist != "Unknown Artist") {
+                        append(" AND artist:\"")
+                        append(cleanArtist.replace("\"", ""))
+                        append('"')
+                    }
                 }
-            }
-            val encoded = URLEncoder.encode(luceneQuery, "UTF-8")
-            val body =
-                client
-                    .get("https://musicbrainz.org/ws/2/recording?query=$encoded&inc=url-rels&fmt=json&limit=4") {
-                        header("User-Agent", "Pookify/0.0.10 (https://github.com/yukinaizanami/Pookify)")
-                        header("Accept", "application/json")
-                    }.bodyAsText()
-            TRACK_LINK.find(body)?.groupValues?.getOrNull(1)
-        }.getOrNull()
+                val encoded = URLEncoder.encode(luceneQuery, "UTF-8")
+                val body =
+                    client
+                        .get("https://musicbrainz.org/ws/2/recording?query=$encoded&inc=url-rels&fmt=json&limit=4") {
+                            header("User-Agent", "Pookify/0.0.19 (https://github.com/yukinaizanami/Pookify)")
+                            header("Accept", "application/json")
+                        }.bodyAsText()
+                TRACK_LINK.find(body)?.groupValues?.getOrNull(1)
+            }.getOrNull()
+        }
 
         if (!mbId.isNullOrBlank()) {
             val officialName = fetchPublicTrackName(mbId).getOrNull() ?: cleanTitle

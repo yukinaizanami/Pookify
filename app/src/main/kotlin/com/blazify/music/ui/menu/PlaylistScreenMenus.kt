@@ -230,6 +230,7 @@ fun LocalPlaylistMenu(
             add(
                 Material3MenuItemData(
                     title = { Text(stringResource(R.string.export_playlist)) },
+                    description = { Text(stringResource(R.string.export_cross_share_desc)) },
                     icon = {
                         Icon(
                             painter = painterResource(R.drawable.share),
@@ -368,6 +369,7 @@ fun AutoPlaylistMenu(
                 if (songs.isNotEmpty()) {
                     Material3MenuItemData(
                         title = { Text(stringResource(R.string.export_playlist)) },
+                        description = { Text(stringResource(R.string.export_cross_share_desc)) },
                         icon = {
                             Icon(
                                 painter = painterResource(R.drawable.share),

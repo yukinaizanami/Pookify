@@ -391,18 +391,15 @@ class HomeViewModel @Inject constructor(
 
     val wrappedAutoStatus: StateFlow<WrappedAutoStatus> = wrappedManager.autoStatus
 
-    // Automatic Spotify-style trigger: runs on every app open + daily check; not user-enabled.
+    // Automatic Spotify-style trigger: runs on every app open + daily check; hides upcoming phases on Home.
     val showWrappedCard: StateFlow<Boolean> = combine(
         context.dataStore.data,
         wrappedAutoStatus,
     ) { prefs, status ->
         val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
         val seen = prefs[WrappedSeenYearKey] == status.year
-        when (status.phase) {
-            WrappedPhase.READY -> !seen || showWrappedPref
-            WrappedPhase.BUILDING, WrappedPhase.COOKING, WrappedPhase.INSUFFICIENT_DATA -> true
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+        status.phase == WrappedPhase.READY && (!seen || showWrappedPref)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     // The greeting card's year-video button: automatic in Dec / Dec 1 sim with >= 5 songs.
     val showWrappedVideoButton: StateFlow<Boolean> = combine(

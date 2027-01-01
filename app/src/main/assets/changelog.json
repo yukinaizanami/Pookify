@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.19",
+    "versionName": "0.0.19",
+    "releaseDate": "2027-01-01T09:15:00Z",
+    "description": "## Highlights\n- **Hide Upcoming Wrapped on Home:** Home stays clean all year until your Dec 1 Wrapped is ready (archive and progress remain in Wrapped History).\n- **Universal Cross-Share Fixes & Track Preview:** Upgraded online YouTube playlist menus to Universal Cross-Share, added tap-to-open per-track links inside the dialog, fixed QR auto-fitting for 50+ track playlists, paced MusicBrainz API lookups (`1 req/s` instead of 503 burst), and improved JioSaavn & Deezer matching."
+  },
+  {
     "tagName": "v0.0.18",
     "versionName": "0.0.18",
     "releaseDate": "2027-01-01T08:00:00Z",

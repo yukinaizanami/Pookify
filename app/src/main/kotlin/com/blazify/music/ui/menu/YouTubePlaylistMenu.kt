@@ -82,12 +82,9 @@ import com.blazify.music.ui.component.NewAction
 import com.blazify.music.ui.component.NewActionGrid
 import com.blazify.music.ui.component.YouTubeListItem
 import com.blazify.music.ui.utils.resize
-import com.blazify.music.utils.exportYouTubePlaylistAsCSV
-import com.blazify.music.utils.exportYouTubePlaylistAsM3U
-import com.blazify.music.utils.getExportFileUri
+import com.blazify.music.utils.UniversalPlaylistExporter
 import com.blazify.music.utils.joinByBullet
 import com.blazify.music.utils.makeTimeString
-import com.blazify.music.utils.saveToPublicDocuments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -275,6 +272,17 @@ fun YouTubePlaylistMenu(
         mutableStateOf(false)
     }
     var showExportDialog by remember { mutableStateOf(false) }
+    var fetchedExportSongs by remember(playlist.id, songs) { mutableStateOf(songs) }
+    var fetchingExportSongs by remember { mutableStateOf(false) }
+    LaunchedEffect(showExportDialog, playlist.id) {
+        if (showExportDialog && fetchedExportSongs.isEmpty() && !fetchingExportSongs) {
+            fetchingExportSongs = true
+            fetchedExportSongs = withContext(Dispatchers.IO) {
+                YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+            }
+            fetchingExportSongs = false
+        }
+    }
     if (showRemoveDownloadDialog) {
         DefaultDialog(
             onDismiss = { showRemoveDownloadDialog = false },
@@ -666,6 +674,7 @@ fun YouTubePlaylistMenu(
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.export_playlist)) },
+                                description = { Text(text = stringResource(R.string.export_cross_share_desc)) },
                                 icon = {
                                     Icon(
                                         painter = painterResource(R.drawable.share),
@@ -720,88 +729,10 @@ fun YouTubePlaylistMenu(
     }
 
     if (showExportDialog) {
-        ExportDialog(
+        UniversalExportDialog(
+            playlistName = playlist.title,
+            tracks = UniversalPlaylistExporter.fromSongItems(fetchedExportSongs),
             onDismiss = { showExportDialog = false },
-            onShare = { format ->
-                coroutineScope.launch {
-                    val ytSongs =
-                        if (songs.isEmpty()) {
-                            withContext(Dispatchers.IO) {
-                                YouTube
-                                    .playlist(playlist.id)
-                                    .completed()
-                                    .getOrNull()
-                                    ?.songs
-                                    .orEmpty()
-                            }
-                        } else {
-                            songs
-                        }
-
-                    val result =
-                        when (format) {
-                            "csv" -> exportYouTubePlaylistAsCSV(context, playlist.title, ytSongs)
-                            "m3u" -> exportYouTubePlaylistAsM3U(context, playlist.title, ytSongs)
-                            else -> Result.failure(IllegalArgumentException("Unknown format"))
-                        }
-                    result
-                        .onSuccess { file ->
-                            val uri = getExportFileUri(context, file)
-                            val mime = if (format == "csv") "text/csv" else "audio/x-mpegurl"
-                            shareFile(context, uri, mime)
-                        }.onFailure {
-                            Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
-                        }
-                }
-                onDismiss()
-            },
-            onSave = { format ->
-                coroutineScope.launch {
-                    val ytSongs =
-                        if (songs.isEmpty()) {
-                            withContext(Dispatchers.IO) {
-                                YouTube
-                                    .playlist(playlist.id)
-                                    .completed()
-                                    .getOrNull()
-                                    ?.songs
-                                    .orEmpty()
-                            }
-                        } else {
-                            songs
-                        }
-
-                    val export =
-                        when (format) {
-                            "csv" -> exportYouTubePlaylistAsCSV(context, playlist.title, ytSongs)
-                            "m3u" -> exportYouTubePlaylistAsM3U(context, playlist.title, ytSongs)
-                            else -> Result.failure(IllegalArgumentException("Unknown format"))
-                        }
-                    export
-                        .onSuccess { file ->
-                            val mime = if (format == "csv") "text/csv" else "audio/x-mpegurl"
-                            val save = saveToPublicDocuments(context, file, mime)
-                            save
-                                .onSuccess { Toast.makeText(context, R.string.export_success, Toast.LENGTH_SHORT).show() }
-                                .onFailure { Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show() }
-                        }.onFailure { Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show() }
-                }
-                onDismiss()
-            },
         )
     }
-}
-
-private fun shareFile(
-    context: android.content.Context,
-    uri: android.net.Uri,
-    mimeType: String,
-) {
-    val shareIntent =
-        Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-    context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_playlist)))
 }

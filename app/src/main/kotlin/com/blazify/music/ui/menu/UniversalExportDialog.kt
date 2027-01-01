@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -90,6 +92,9 @@ fun UniversalExportDialog(
     }
     val universalLink = remember(playlistName, resolvedTracks) {
         UniversalPlaylistExporter.buildUniversalShareUrl(playlistName, resolvedTracks)
+    }
+    val qrLink = remember(playlistName, resolvedTracks) {
+        UniversalPlaylistExporter.buildQrShareUrl(playlistName, resolvedTracks)
     }
     val youtubeBatches = remember(resolvedTracks) {
         UniversalPlaylistExporter.youtubeBatchPlaylistUrls(resolvedTracks)
@@ -251,10 +256,70 @@ fun UniversalExportDialog(
                         ) {
                             Text("Share ${target.label} Transfer CSV (Soundiiz / TuneMyMusic)")
                         }
+
+                        if (resolvedTracks.isNotEmpty()) {
+                            Text(
+                                text = "Tap a track to open directly in ${target.label}:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 175.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                items(resolvedTracks) { track ->
+                                    val direct = UniversalPlaylistExporter.isDirectMatch(track, target)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Intent.ACTION_VIEW, UniversalPlaylistExporter.trackUrl(track, target).toUri()),
+                                                    )
+                                                }
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = track.title,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = listOf(track.artist, if (direct) "Direct Match" else "Search Link")
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(" • "),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (direct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Text(
+                                            text = "Open",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     1 -> {
-                        val code = remember(universalLink) { qrCode(universalLink) }
+                        val code = remember(qrLink) { qrCode(qrLink) }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -292,6 +357,16 @@ fun UniversalExportDialog(
                                 ) {
                                     Text(stringResource(R.string.share))
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, universalLink.toUri()))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Open Cross-Share Web Hub")
                             }
                         }
                     }

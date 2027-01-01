@@ -577,6 +577,7 @@ fun AlbumMenu(
                     listOf(
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.export_playlist)) },
+                            description = { Text(text = stringResource(R.string.export_cross_share_desc)) },
                             icon = {
                                 Icon(
                                     painter = painterResource(R.drawable.share),

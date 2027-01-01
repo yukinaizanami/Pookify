@@ -65,5 +65,18 @@ class UniversalPlaylistExporterTest {
         assertEquals(2, parsed.second.size)
         assertEquals("FR9W11112345", parsed.second[0].isrc)
         assertEquals("https://open.spotify.com/track/1eyzqe2QqGZUmfcPZtrIyt", parsed.second[0].spotifyUrl)
+
+        val largePlaylist = (1..120).map { idx ->
+            ExportTrack(
+                title = "Long Track Title Number $idx",
+                artist = "Artist $idx",
+                album = "Album $idx",
+                durationSec = 200,
+                youtubeId = "dX3k_QDnzHE",
+            )
+        }
+        val qrSafe = UniversalPlaylistExporter.buildQrShareUrl("Mega Playlist", largePlaylist)
+        assertTrue(qrSafe.length <= 2150)
+        assertNotNull(UniversalPlaylistExporter.parseUniversalShareUrl(qrSafe))
     }
 }
