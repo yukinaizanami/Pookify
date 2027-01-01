@@ -38,11 +38,11 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,12 +62,11 @@ import com.blazify.music.utils.UniversalFileFormat
 import com.blazify.music.utils.UniversalPlaylistExporter
 import com.blazify.music.utils.getExportFileUri
 import com.blazify.music.utils.saveToPublicDocuments
-import kotlinx.coroutines.launch
 
 /**
- * Universal Cross-Share & Export dialog for sending any Pookify playlist to
- * YouTube Music, Spotify, Apple Music, Tidal, Deezer, JioSaavn, Gaana, Amazon Music,
- * SoundCloud, Qobuz, universal web QR link, or standard CSV / M3U8 / XSPF / TXT files.
+ * Guided 2-step Export & Cross-Share dialog:
+ * Step 1: Choose which app (Spotify, Apple Music, YouTube Music, Tidal, Deezer, JioSaavn, Gaana...).
+ * Step 2: Automatically resolves direct track links + ISRC and provides 1-tap export & open actions.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -78,17 +77,35 @@ fun UniversalExportDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
-    var target by remember { mutableStateOf(CrossShareTarget.SPOTIFY) }
+    var target by remember { mutableStateOf<CrossShareTarget?>(null) }
     var resolvedTracks by remember(tracks) { mutableStateOf(tracks) }
     var resolving by remember { mutableStateOf(false) }
     var resolvedCount by remember { mutableIntStateOf(0) }
     var fileFormat by remember { mutableStateOf(UniversalFileFormat.CSV) }
 
-    val directMatches = remember(resolvedTracks, target) {
-        resolvedTracks.count { UniversalPlaylistExporter.isDirectMatch(it, target) }
+    val activeTarget = target ?: CrossShareTarget.SPOTIFY
+
+    LaunchedEffect(target, tracks) {
+        val picked = target ?: return@LaunchedEffect
+        if (picked != CrossShareTarget.YOUTUBE_MUSIC &&
+            picked != CrossShareTarget.GAANA &&
+            picked != CrossShareTarget.SOUNDCLOUD &&
+            resolvedTracks.isNotEmpty()
+        ) {
+            resolving = true
+            resolvedCount = 0
+            resolvedTracks = UniversalPlaylistExporter.resolveTracks(
+                tracks = resolvedTracks,
+                target = picked,
+            ) { done, _ -> resolvedCount = done }
+            resolving = false
+        }
+    }
+
+    val directMatches = remember(resolvedTracks, activeTarget) {
+        resolvedTracks.count { UniversalPlaylistExporter.isDirectMatch(it, activeTarget) }
     }
     val universalLink = remember(playlistName, resolvedTracks) {
         UniversalPlaylistExporter.buildUniversalShareUrl(playlistName, resolvedTracks)
@@ -105,7 +122,13 @@ fun UniversalExportDialog(
         title = {
             Column {
                 Text(
-                    text = "Universal Export & Cross-Share",
+                    text = if (selectedTab == 0 && target == null) {
+                        "Export Playlist — Which App?"
+                    } else if (selectedTab == 0) {
+                        "Export to ${activeTarget.label}"
+                    } else {
+                        "Universal Export & Cross-Share"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -128,36 +151,48 @@ fun UniversalExportDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TabRow(selectedTabIndex = selectedTab) {
-                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Cross-Share") })
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Which App?") })
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Link & QR") })
                     Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Files") })
                 }
 
                 when (selectedTab) {
-                    0 -> {
+                    0 -> if (target == null) {
                         Text(
-                            text = "Choose target music app:",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "Choose which app to export \"$playlistName\" to:",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             CrossShareTarget.entries.forEach { entry ->
-                                FilterChip(
-                                    selected = target == entry,
+                                OutlinedButton(
                                     onClick = { target = entry },
-                                    label = { Text(entry.label) },
-                                )
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Text(entry.label, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
-
-                        Text(
-                            text = target.subtitle +
-                                if (directMatches > 0) " ($directMatches/${resolvedTracks.size} direct matches ready)" else "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = activeTarget.subtitle +
+                                    if (directMatches > 0) " ($directMatches/${resolvedTracks.size} direct links)" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { target = null }) {
+                                Text("Change App")
+                            }
+                        }
 
                         if (resolving) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -167,60 +202,46 @@ fun UniversalExportDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Text(
-                                    text = "Resolving direct ${target.label} links ($resolvedCount / ${tracks.size})...",
+                                    text = "Matching tracks for ${activeTarget.label} ($resolvedCount / ${tracks.size})...",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
 
-                        if (target != CrossShareTarget.YOUTUBE_MUSIC &&
-                            target != CrossShareTarget.GAANA &&
-                            target != CrossShareTarget.SOUNDCLOUD
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (!resolving && resolvedTracks.isNotEmpty()) {
-                                        resolving = true
-                                        resolvedCount = 0
-                                        scope.launch {
-                                            resolvedTracks = UniversalPlaylistExporter.resolveTracks(
-                                                tracks = resolvedTracks,
-                                                target = target,
-                                            ) { done, _ -> resolvedCount = done }
-                                            resolving = false
-                                        }
-                                    }
-                                },
-                                enabled = !resolving && resolvedTracks.isNotEmpty(),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    if (directMatches == resolvedTracks.size && resolvedTracks.isNotEmpty()) {
-                                        "All ${target.label} Track Links Resolved"
-                                    } else {
-                                        "Resolve Direct ${target.label} Links & ISRC"
-                                    },
-                                )
-                            }
-                        }
-
-                        if (target == CrossShareTarget.YOUTUBE_MUSIC && youtubeBatches.isNotEmpty()) {
+                        if (activeTarget == CrossShareTarget.YOUTUBE_MUSIC && youtubeBatches.isNotEmpty()) {
                             Button(
                                 onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, youtubeBatches.first().toUri()))
-                                    }
+                                    openUrlInAppOrBrowser(context, youtubeBatches.first(), UniversalPlaylistExporter.nativeAndroidPackage(activeTarget))
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
                                     if (youtubeBatches.size == 1) {
-                                        "Open Live Playlist on YouTube (${resolvedTracks.size})"
+                                        "Export & Open Playlist on YouTube (${resolvedTracks.size})"
                                     } else {
                                         "Open Part 1 on YouTube (50 tracks)"
                                     },
                                 )
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    exportAndShareFile(context, playlistName, resolvedTracks, UniversalFileFormat.CSV, activeTarget)
+                                },
+                                enabled = resolvedTracks.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Export \"$playlistName\" for ${activeTarget.label} (CSV)")
+                            }
+                        }
+
+                        UniversalPlaylistExporter.transferImporterUrl(activeTarget)?.let { importerUrl ->
+                            OutlinedButton(
+                                onClick = { openUrlInAppOrBrowser(context, importerUrl, null) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Open ${activeTarget.label} Playlist Importer")
                             }
                         }
 
@@ -230,36 +251,27 @@ fun UniversalExportDialog(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    val text = UniversalPlaylistExporter.buildPlainText(playlistName, resolvedTracks, target)
+                                    val text = UniversalPlaylistExporter.buildPlainText(playlistName, resolvedTracks, activeTarget)
                                     copyText(context, playlistName, text)
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Copy Pack")
+                                Text("Copy Links")
                             }
-                            Button(
+                            OutlinedButton(
                                 onClick = {
-                                    val text = UniversalPlaylistExporter.buildPlainText(playlistName, resolvedTracks, target)
-                                    shareText(context, text, "Cross-share $playlistName to ${target.label}")
+                                    val text = UniversalPlaylistExporter.buildPlainText(playlistName, resolvedTracks, activeTarget)
+                                    shareText(context, text, "Export $playlistName to ${activeTarget.label}")
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Send / Share")
+                                Text("Share Pack")
                             }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                exportAndShareFile(context, playlistName, resolvedTracks, UniversalFileFormat.CSV, target)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Share ${target.label} Transfer CSV (Soundiiz / TuneMyMusic)")
                         }
 
                         if (resolvedTracks.isNotEmpty()) {
                             Text(
-                                text = "Tap a track to open directly in ${target.label}:",
+                                text = "Tap any song to open directly in ${activeTarget.label}:",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -273,18 +285,18 @@ fun UniversalExportDialog(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 items(resolvedTracks) { track ->
-                                    val direct = UniversalPlaylistExporter.isDirectMatch(track, target)
+                                    val direct = UniversalPlaylistExporter.isDirectMatch(track, activeTarget)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable {
-                                                runCatching {
-                                                    context.startActivity(
-                                                        Intent(Intent.ACTION_VIEW, UniversalPlaylistExporter.trackUrl(track, target).toUri()),
-                                                    )
-                                                }
+                                                openUrlInAppOrBrowser(
+                                                    context,
+                                                    UniversalPlaylistExporter.trackUrl(track, activeTarget),
+                                                    UniversalPlaylistExporter.nativeAndroidPackage(activeTarget),
+                                                )
                                             }
                                             .padding(horizontal = 6.dp, vertical = 6.dp),
                                     ) {
@@ -359,11 +371,7 @@ fun UniversalExportDialog(
                                 }
                             }
                             OutlinedButton(
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, universalLink.toUri()))
-                                    }
-                                },
+                                onClick = { openUrlInAppOrBrowser(context, universalLink, null) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text("Open Cross-Share Web Hub")
@@ -373,7 +381,7 @@ fun UniversalExportDialog(
 
                     2 -> {
                         Text(
-                            text = "Export format (enriched with ${target.label} links & ISRC):",
+                            text = "Export format (enriched with ${activeTarget.label} links & ISRC):",
                             style = MaterialTheme.typography.labelLarge,
                         )
                         UniversalFileFormat.entries.forEach { fmt ->
@@ -399,7 +407,7 @@ fun UniversalExportDialog(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    UniversalPlaylistExporter.exportToFile(context, playlistName, resolvedTracks, fileFormat, target)
+                                    UniversalPlaylistExporter.exportToFile(context, playlistName, resolvedTracks, fileFormat, activeTarget)
                                         .onSuccess { file ->
                                             saveToPublicDocuments(context, file, fileFormat.mimeType)
                                                 .onSuccess { Toast.makeText(context, R.string.export_success, Toast.LENGTH_SHORT).show() }
@@ -414,7 +422,7 @@ fun UniversalExportDialog(
                             }
                             Button(
                                 onClick = {
-                                    exportAndShareFile(context, playlistName, resolvedTracks, fileFormat, target)
+                                    exportAndShareFile(context, playlistName, resolvedTracks, fileFormat, activeTarget)
                                     onDismiss()
                                 },
                                 modifier = Modifier.weight(1f),
@@ -434,6 +442,33 @@ fun UniversalExportDialog(
     )
 }
 
+private fun openUrlInAppOrBrowser(
+    context: Context,
+    url: String,
+    preferredPackage: String?,
+) {
+    if (!preferredPackage.isNullOrBlank()) {
+        val launched = runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                    setPackage(preferredPackage)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+        }.isSuccess
+        if (launched) return
+    }
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+        )
+    }.onFailure {
+        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
+    }
+}
+
 private fun exportAndShareFile(
     context: Context,
     playlistName: String,
@@ -449,7 +484,11 @@ private fun exportAndShareFile(
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_playlist)))
+            runCatching {
+                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_playlist)))
+            }.onFailure {
+                Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
+            }
         }
         .onFailure {
             Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
@@ -468,5 +507,7 @@ private fun shareText(context: Context, text: String, title: String) {
         putExtra(Intent.EXTRA_SUBJECT, title)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, title))
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, title))
+    }
 }

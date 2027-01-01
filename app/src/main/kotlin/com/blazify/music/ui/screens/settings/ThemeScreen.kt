@@ -51,11 +51,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +108,9 @@ import com.blazify.music.constants.NavBarStyleKey
 import com.blazify.music.constants.ShowHomeGreetingKey
 import com.blazify.music.constants.ShowHomeSearchBarKey
 import com.blazify.music.constants.SlimNavBarKey
+import com.blazify.music.constants.CustomSurfaceColorKey
+import com.blazify.music.constants.ThemePaletteStyleKey
+import com.blazify.music.constants.UiSurfaceOpacityKey
 import com.blazify.music.constants.UseNewMiniPlayerDesignKey
 import com.blazify.music.ui.player.MiniPlayerDesign
 import com.blazify.music.ui.theme.BlazeThemeColor
@@ -332,6 +338,121 @@ fun ThemeControls(
                             onDynamicThemeChange?.invoke(false)
                             onSelectedThemeColorChange(safe)
                             showColorPicker = false
+                        },
+                    )
+                }
+            }
+
+            // Custom UI Theme Style, Surface Color & Opacity controls
+            val (uiOpacity, onUiOpacityChange) = rememberPreference(UiSurfaceOpacityKey, defaultValue = 1.0f)
+            val (customSurfaceInt, onCustomSurfaceIntChange) = rememberPreference(CustomSurfaceColorKey, defaultValue = 0)
+            val (paletteStyleName, onPaletteStyleNameChange) = rememberPreference(ThemePaletteStyleKey, defaultValue = PaletteStyle.TonalSpot.name)
+            var showSurfacePicker by rememberSaveable { mutableStateOf(false) }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Custom UI Theme & Opacity",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                val styleOptions = listOf(
+                    PaletteStyle.TonalSpot to "Tonal",
+                    PaletteStyle.Vibrant to "Vibrant",
+                    PaletteStyle.Expressive to "Expressive",
+                    PaletteStyle.FruitSalad to "Pastel",
+                    PaletteStyle.Monochrome to "Mono",
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    styleOptions.forEach { (style, label) ->
+                        FilterChip(
+                            selected = paletteStyleName == style.name,
+                            onClick = { onPaletteStyleNameChange(style.name) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        Triple("Sakura Glass", Color(0xFFF9A8D4), Color(0xFF3B1328)),
+                        Triple("Velvet Violet", Color(0xFFC084FC), Color(0xFF271447)),
+                        Triple("Deep Ocean", Color(0xFF38BDF8), Color(0xFF0E293D)),
+                        Triple("Crimson Noir", Color(0xFFF43F5E), Color(0xFF38111B)),
+                    ).forEach { (name, accent, surfaceTint) ->
+                        FilterChip(
+                            selected = !dynamicTheme && selectedThemeColor == accent && customSurfaceInt == surfaceTint.toArgb(),
+                            onClick = {
+                                onDynamicThemeChange?.invoke(false)
+                                onSelectedThemeColorChange(accent)
+                                onCustomSurfaceIntChange(surfaceTint.toArgb())
+                                onPureBlackChange(false)
+                            },
+                            label = { Text(name) },
+                        )
+                    }
+                    FilterChip(
+                        selected = customSurfaceInt != 0,
+                        onClick = { showSurfacePicker = true },
+                        label = {
+                            Text(
+                                if (customSurfaceInt == 0) "Surface #HEX"
+                                else "Surface (#${"%06X".format(customSurfaceInt and 0xFFFFFF)})",
+                            )
+                        },
+                    )
+                    if (customSurfaceInt != 0 || uiOpacity < 0.99f || paletteStyleName != PaletteStyle.TonalSpot.name) {
+                        TextButton(
+                            onClick = {
+                                onCustomSurfaceIntChange(0)
+                                onUiOpacityChange(1.0f)
+                                onPaletteStyleNameChange(PaletteStyle.TonalSpot.name)
+                            },
+                        ) {
+                            Text("Reset")
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Card & Panel Opacity",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "${(uiOpacity * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Slider(
+                    value = uiOpacity.coerceIn(0.45f, 1.0f),
+                    onValueChange = { onUiOpacityChange(it.coerceIn(0.45f, 1.0f)) },
+                    valueRange = 0.45f..1.0f,
+                )
+
+                if (showSurfacePicker) {
+                    ColorPickerDialog(
+                        initialColor = if (customSurfaceInt != 0) Color(customSurfaceInt) else MaterialTheme.colorScheme.surfaceContainer,
+                        onDismiss = { showSurfacePicker = false },
+                        onConfirm = { picked ->
+                            onCustomSurfaceIntChange(picked.toArgb())
+                            showSurfacePicker = false
                         },
                     )
                 }
@@ -729,7 +850,20 @@ internal fun ThemePhonePreview(
     val (showGreetingCard) = rememberPreference(ShowHomeGreetingKey, defaultValue = true)
     val (showSearchPill) = rememberPreference(ShowHomeSearchBarKey, defaultValue = true)
     val (navStyle) = rememberEnumPreference(NavBarStyleKey, NavBarStyle.PILL)
-    BlazifyTheme(darkTheme = useDark, pureBlack = pureBlack, themeColor = themeColor) {
+    val (previewUiOpacity) = rememberPreference(UiSurfaceOpacityKey, defaultValue = 1.0f)
+    val (previewCustomSurfaceInt) = rememberPreference(CustomSurfaceColorKey, defaultValue = 0)
+    val (previewPaletteStyleName) = rememberPreference(ThemePaletteStyleKey, defaultValue = PaletteStyle.TonalSpot.name)
+    val previewPaletteStyle = remember(previewPaletteStyleName) {
+        runCatching { PaletteStyle.valueOf(previewPaletteStyleName) }.getOrDefault(PaletteStyle.TonalSpot)
+    }
+    BlazifyTheme(
+        darkTheme = useDark,
+        pureBlack = pureBlack,
+        themeColor = themeColor,
+        paletteStyle = previewPaletteStyle,
+        uiOpacity = previewUiOpacity,
+        customSurfaceColor = if (previewCustomSurfaceInt != 0) Color(previewCustomSurfaceInt) else null,
+    ) {
         val cs = MaterialTheme.colorScheme
         Column(
             modifier = Modifier

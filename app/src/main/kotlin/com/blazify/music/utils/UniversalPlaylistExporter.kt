@@ -355,8 +355,9 @@ object UniversalPlaylistExporter {
                     append(" AND artist:\"").append(cleanArtist).append('"')
                 }
             }
+            SpotifyTrackCache.throttleMusicBrainz()
             val body = client.get("https://musicbrainz.org/ws/2/recording?query=${urlEncode(lucene)}&fmt=json&limit=2") {
-                header("User-Agent", "Pookify/0.0.19 (https://github.com/yukinaizanami/Pookify)")
+                header("User-Agent", "Pookify/0.0.20 (https://github.com/yukinaizanami/Pookify)")
                 header("Accept", "application/json")
             }.bodyAsText()
             json.parseToJsonElement(body).jsonObject["recordings"]?.jsonArray
@@ -425,6 +426,34 @@ object UniversalPlaylistExporter {
             } ?: results.firstOrNull()
             preferred?.jsonObject?.get("perma_url")?.jsonPrimitive?.contentOrNull.orEmpty()
         }.getOrDefault("")
+
+    fun transferImporterUrl(target: CrossShareTarget): String? =
+        when (target) {
+            CrossShareTarget.YOUTUBE_MUSIC -> null
+            CrossShareTarget.SPOTIFY -> "https://www.tunemymusic.com/transfer/file-to-spotify"
+            CrossShareTarget.APPLE_MUSIC -> "https://www.tunemymusic.com/transfer/file-to-apple-music"
+            CrossShareTarget.TIDAL -> "https://www.tunemymusic.com/transfer/file-to-tidal"
+            CrossShareTarget.DEEZER -> "https://www.tunemymusic.com/transfer/file-to-deezer"
+            CrossShareTarget.AMAZON_MUSIC -> "https://www.tunemymusic.com/transfer/file-to-amazon-music"
+            CrossShareTarget.SOUNDCLOUD -> "https://www.tunemymusic.com/transfer/file-to-soundcloud"
+            CrossShareTarget.QOBUZ -> "https://www.tunemymusic.com/transfer/file-to-qobuz"
+            CrossShareTarget.JIOSAAVN -> "https://www.jiosaavn.com/"
+            CrossShareTarget.GAANA -> "https://gaana.com/"
+        }
+
+    fun nativeAndroidPackage(target: CrossShareTarget): String? =
+        when (target) {
+            CrossShareTarget.YOUTUBE_MUSIC -> "com.google.android.apps.youtube.music"
+            CrossShareTarget.SPOTIFY -> "com.spotify.music"
+            CrossShareTarget.APPLE_MUSIC -> "com.apple.android.music"
+            CrossShareTarget.TIDAL -> "com.aspiro.tidal"
+            CrossShareTarget.DEEZER -> "deezer.android.app"
+            CrossShareTarget.JIOSAAVN -> "com.jio.media.jiobeats"
+            CrossShareTarget.GAANA -> "com.gaana"
+            CrossShareTarget.AMAZON_MUSIC -> "com.amazon.mp3"
+            CrossShareTarget.SOUNDCLOUD -> "com.soundcloud.android"
+            CrossShareTarget.QOBUZ -> "com.qobuz.music"
+        }
 
     fun buildQrShareUrl(
         playlistName: String,

@@ -178,6 +178,9 @@ import com.blazify.music.constants.PreferredLyricsProviderKey
 import com.blazify.music.constants.PureBlackKey
 import com.blazify.music.constants.SYSTEM_DEFAULT
 import com.blazify.music.constants.SelectedThemeColorKey
+import com.blazify.music.constants.CustomSurfaceColorKey
+import com.blazify.music.constants.ThemePaletteStyleKey
+import com.blazify.music.constants.UiSurfaceOpacityKey
 import com.blazify.music.constants.SimpMusicMigrationDoneKey
 import com.blazify.music.constants.SlimNavBarHeight
 import com.blazify.music.constants.SlimNavBarKey
@@ -729,6 +732,16 @@ class MainActivity : ComponentActivity() {
 
         val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, defaultValue = BlazeThemeColor.toArgb())
         val selectedThemeColor = Color(selectedThemeColorInt)
+        val (uiSurfaceOpacity) = rememberPreference(UiSurfaceOpacityKey, defaultValue = 1.0f)
+        val (customSurfaceColorInt) = rememberPreference(CustomSurfaceColorKey, defaultValue = 0)
+        val customSurfaceColor = remember(customSurfaceColorInt) {
+            if (customSurfaceColorInt != 0) Color(customSurfaceColorInt) else null
+        }
+        val (paletteStyleName) = rememberPreference(ThemePaletteStyleKey, defaultValue = com.materialkolor.PaletteStyle.TonalSpot.name)
+        val paletteStyle = remember(paletteStyleName) {
+            runCatching { com.materialkolor.PaletteStyle.valueOf(paletteStyleName) }
+                .getOrDefault(com.materialkolor.PaletteStyle.TonalSpot)
+        }
 
         var themeColor by rememberSaveable(stateSaver = ColorSaver) {
             mutableStateOf(selectedThemeColor)
@@ -796,6 +809,9 @@ class MainActivity : ComponentActivity() {
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
             themeColor = themeColor,
+            paletteStyle = paletteStyle,
+            uiOpacity = uiSurfaceOpacity,
+            customSurfaceColor = customSurfaceColor,
         ) {
             val currentDensity = LocalDensity.current
             val windowInfo = LocalWindowInfo.current
@@ -822,11 +838,28 @@ class MainActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(LocalDensity provides scaledDensity) {
+            val rootCanvasBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+            val useGlassBackdrop = !pureBlack && uiSurfaceOpacity < 0.995f
+            val glassAccent = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
             BoxWithConstraints(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
+                        .then(
+                            if (useGlassBackdrop) {
+                                Modifier.background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            androidx.compose.ui.graphics.lerp(rootCanvasBg, glassAccent, 0.35f),
+                                            rootCanvasBg,
+                                            androidx.compose.ui.graphics.lerp(rootCanvasBg, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f), 0.25f),
+                                        ),
+                                    ),
+                                )
+                            } else {
+                                Modifier.background(rootCanvasBg)
+                            },
+                        ),
             ) {
                 val density = LocalDensity.current
                 val configuration = LocalWindowInfo.current

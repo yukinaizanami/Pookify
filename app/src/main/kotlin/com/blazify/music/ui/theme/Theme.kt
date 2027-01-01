@@ -54,40 +54,84 @@ fun BlazifyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
+    paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
+    uiOpacity: Float = 1.0f,
+    customSurfaceColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     // Determine if system dynamic colors should be used (Android S+ and default theme color)
-    val useSystemDynamicColor = (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    val useSystemDynamicColor =
+        (themeColor == DefaultThemeColor && customSurfaceColor == null && paletteStyle == PaletteStyle.TonalSpot && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 
     // Select the appropriate color scheme generation method
     val baseColorScheme = if (useSystemDynamicColor) {
-        // Use standard Material 3 dynamic color functions for system wallpaper colors
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        // Use materialKolor only when a specific seed color is provided
         rememberDynamicColorScheme(
-            seedColor = themeColor, // themeColor is guaranteed non-default here
+            seedColor = themeColor,
             isDark = darkTheme,
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
-            style = PaletteStyle.TonalSpot // Keep existing style
+            style = paletteStyle,
         )
     }
 
-    // Apply pureBlack modification if needed, similar to original logic
-    val colorScheme = remember(baseColorScheme, pureBlack, darkTheme) {
-        if (darkTheme && pureBlack) {
-            baseColorScheme.pureBlack(true)
+    val colorScheme = remember(baseColorScheme, pureBlack, darkTheme, uiOpacity, customSurfaceColor) {
+        val withBlack = if (darkTheme && pureBlack) baseColorScheme.pureBlack(true) else baseColorScheme
+        val withCustomSurface = if (customSurfaceColor != null) {
+            withBlack.withCustomSurface(customSurfaceColor, darkTheme, pureBlack)
         } else {
-            baseColorScheme
+            withBlack
         }
+        val clampedAlpha = uiOpacity.coerceIn(0.45f, 1.0f)
+        if (clampedAlpha < 0.995f) withCustomSurface.withUiOpacity(clampedAlpha) else withCustomSurface
     }
 
-    // Use standard MaterialTheme instead of MaterialExpressiveTheme
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = AppTypography, // Use the defined AppTypography
+        typography = AppTypography,
         content = content
+    )
+}
+
+fun ColorScheme.withCustomSurface(
+    tint: Color,
+    darkTheme: Boolean,
+    pureBlack: Boolean,
+): ColorScheme {
+    val bgBase = if (darkTheme) {
+        if (pureBlack) Color.Black else Color(0xFF0B0A0F)
+    } else {
+        Color(0xFFFAF8FB)
+    }
+    val cardBase = if (darkTheme) Color(0xFF14131A) else Color.White
+    val bg = androidx.compose.ui.graphics.lerp(bgBase, tint, if (darkTheme) 0.22f else 0.10f)
+    val low = androidx.compose.ui.graphics.lerp(cardBase, tint, if (darkTheme) 0.28f else 0.12f)
+    val mid = androidx.compose.ui.graphics.lerp(cardBase, tint, if (darkTheme) 0.34f else 0.15f)
+    val high = androidx.compose.ui.graphics.lerp(cardBase, tint, if (darkTheme) 0.42f else 0.18f)
+    return copy(
+        background = bg,
+        surface = bg,
+        surfaceDim = bg,
+        surfaceContainerLowest = bg,
+        surfaceContainerLow = low,
+        surfaceContainer = mid,
+        surfaceContainerHigh = high,
+        surfaceContainerHighest = high,
+        surfaceVariant = high,
+    )
+}
+
+fun ColorScheme.withUiOpacity(alpha: Float): ColorScheme {
+    val cardAlpha = alpha.coerceIn(0.45f, 1.0f)
+    val elevatedAlpha = (cardAlpha + 0.08f).coerceAtMost(0.98f)
+    return copy(
+        surfaceContainerLowest = surfaceContainerLowest.copy(alpha = cardAlpha),
+        surfaceContainerLow = surfaceContainerLow.copy(alpha = cardAlpha),
+        surfaceContainer = surfaceContainer.copy(alpha = cardAlpha),
+        surfaceContainerHigh = surfaceContainerHigh.copy(alpha = elevatedAlpha),
+        surfaceContainerHighest = surfaceContainerHighest.copy(alpha = elevatedAlpha),
+        surfaceVariant = surfaceVariant.copy(alpha = elevatedAlpha),
     )
 }
 

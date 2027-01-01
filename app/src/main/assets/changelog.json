@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.20",
+    "versionName": "0.0.20",
+    "releaseDate": "2027-01-01T10:30:00Z",
+    "description": "## Highlights\n- **Guided Playlist Export App Picker:** Tapping **Export Playlist** now opens a clean step-by-step picker (**Which app? Spotify, Apple Music, YouTube Music, Tidal, Deezer, JioSaavn...**), automatically resolves direct links & ISRCs for the selected playlist, opens native Android apps when installed, and offers 1-tap importer links + CSV/M3U8/XSPF/TXT + QR Web Hub.\n- **Custom UI Theme Styles & Surface Opacity:** Customize Material 3 **Palette Style** (`Tonal`, `Vibrant`, `Expressive`, `Fruit Salad`, `Monochrome`), custom Surface `#HEX` tint + presets, and live **UI & Card Opacity (45%–100%)** in **Look & Feel**.\n- **Reliability & Optimization:** Unified MusicBrainz 1 req/s rate-limit pacing across all export paths, cleaner share cache management, and memoized theme color transforms."
+  },
+  {
     "tagName": "v0.0.19",
     "versionName": "0.0.19",
     "releaseDate": "2027-01-01T09:15:00Z",

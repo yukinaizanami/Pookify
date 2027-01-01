@@ -206,6 +206,15 @@ object SpotifyTrackCache {
      * 3) Falls back to Wikidata P2207 Spotify track ID property
      * 4) Also normalizes canonical title/artist via iTunes Search when unlinked
      */
+    /** Paces MusicBrainz requests cleanly (~1 req/sec) across all export/metadata callers. */
+    suspend fun throttleMusicBrainz() {
+        mbMutex.withLock {
+            val waitMs = 1_100L - (System.currentTimeMillis() - lastMbRequestMs)
+            if (waitMs > 0) delay(waitMs)
+            lastMbRequestMs = System.currentTimeMillis()
+        }
+    }
+
     suspend fun resolveSpotifyTrackId(
         songId: String,
         artist: String,
@@ -226,31 +235,27 @@ object SpotifyTrackCache {
         val cleanArtist = artist.replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "").trim()
 
         // 1. MusicBrainz recording url-rels lookup (paced to ~1 req/s so batch exports avoid 503)
-        val mbId = mbMutex.withLock {
-            val waitMs = 1_100L - (System.currentTimeMillis() - lastMbRequestMs)
-            if (waitMs > 0) delay(waitMs)
-            lastMbRequestMs = System.currentTimeMillis()
-            runCatching {
-                val luceneQuery = buildString {
-                    append("recording:\"")
-                    append(cleanTitle.replace("\"", ""))
+        throttleMusicBrainz()
+        val mbId = runCatching {
+            val luceneQuery = buildString {
+                append("recording:\"")
+                append(cleanTitle.replace("\"", ""))
+                append('"')
+                if (cleanArtist.isNotBlank() && cleanArtist != "Unknown Artist") {
+                    append(" AND artist:\"")
+                    append(cleanArtist.replace("\"", ""))
                     append('"')
-                    if (cleanArtist.isNotBlank() && cleanArtist != "Unknown Artist") {
-                        append(" AND artist:\"")
-                        append(cleanArtist.replace("\"", ""))
-                        append('"')
-                    }
                 }
-                val encoded = URLEncoder.encode(luceneQuery, "UTF-8")
-                val body =
-                    client
-                        .get("https://musicbrainz.org/ws/2/recording?query=$encoded&inc=url-rels&fmt=json&limit=4") {
-                            header("User-Agent", "Pookify/0.0.19 (https://github.com/yukinaizanami/Pookify)")
-                            header("Accept", "application/json")
-                        }.bodyAsText()
-                TRACK_LINK.find(body)?.groupValues?.getOrNull(1)
-            }.getOrNull()
-        }
+            }
+            val encoded = URLEncoder.encode(luceneQuery, "UTF-8")
+            val body =
+                client
+                    .get("https://musicbrainz.org/ws/2/recording?query=$encoded&inc=url-rels&fmt=json&limit=4") {
+                        header("User-Agent", "Pookify/0.0.20 (https://github.com/yukinaizanami/Pookify)")
+                        header("Accept", "application/json")
+                    }.bodyAsText()
+            TRACK_LINK.find(body)?.groupValues?.getOrNull(1)
+        }.getOrNull()
 
         if (!mbId.isNullOrBlank()) {
             val officialName = fetchPublicTrackName(mbId).getOrNull() ?: cleanTitle
