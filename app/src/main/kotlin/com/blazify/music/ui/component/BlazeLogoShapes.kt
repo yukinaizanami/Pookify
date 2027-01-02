@@ -1,12 +1,12 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
 package com.blazify.music.ui.component
 
 /**
- * The Blazify logo as vector outlines, one shape per part so each can move on
+ * The Pookify logo as vector outlines, one shape per part so each can move on
  * its own: the headband with its outer ear cups, the two inner ear cups, the
  * flame (with the play button cut out of it) and the play button.
  *

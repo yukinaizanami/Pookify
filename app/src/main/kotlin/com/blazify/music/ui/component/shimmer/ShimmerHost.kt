@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -57,7 +57,7 @@ fun ShimmerHost(
 }
 
 /**
- * Blazify's own skeleton tone: a soft, warm block that sits quietly under the
+ * Pookify's own skeleton tone: a soft, warm block that sits quietly under the
  * content instead of the harsh solid bar the stock placeholders used. Every
  * placeholder shares this so loading states look the same everywhere.
  */

@@ -94,19 +94,19 @@ object DiscordActivityBuilder {
             "spotify" -> spotifyUrl
             "applemusic" -> appleMusicResolvedUrl
             "ytmusic" -> ytUrl
-            else -> pookifyPlayUrl
+            else -> DiscordDefaults.POOKIFY_GET_URL
         }
         val fallbackBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
-        val fallbackBtn2Url = if (isBothPlatforms) spotifyUrl else ytUrl
+        val fallbackBtn2Url = if (isBothPlatforms) spotifyUrl else pookifyPlayUrl
 
         if (advancedMode) {
             rawState = DiscordTemplateRenderer.render(
                 stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE },
-                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
             )
             val baseDetails = DiscordTemplateRenderer.render(
                 detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE },
-                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
             )
             details = if (showSpotifyId && validSpotifyId.isNotEmpty() && !baseDetails.contains(validSpotifyId)) {
                 "$baseDetails • $validSpotifyId"
@@ -121,7 +121,7 @@ object DiscordActivityBuilder {
                 } else {
                     DiscordTemplateRenderer.render(
                         btn1Label,
-                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
                     )
                 }
             } else null
@@ -134,30 +134,32 @@ object DiscordActivityBuilder {
                 } else {
                     val raw = DiscordTemplateRenderer.render(
                         btn1Url,
-                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
                     )
                     sanitizeButtonUrl(raw, fallbackBtn1Url, spotifyUrl)
                 }
             } else null
             renderedBtn2Label = if (btn2Enabled) {
-                val useSpotifyBtn2Label = isBothPlatforms && (btn2Label.isBlank() || btn2Label == DiscordDefaults.BUTTON2_LABEL)
-                if (useSpotifyBtn2Label) {
-                    "Listen on Spotify"
+                val usePlatformDefaultBtn2Label = btn2Label.isBlank() ||
+                    (isBothPlatforms && btn2Label == DiscordDefaults.BUTTON2_LABEL)
+                if (usePlatformDefaultBtn2Label) {
+                    fallbackBtn2Label
                 } else {
                     DiscordTemplateRenderer.render(
-                        btn2Label.ifEmpty { fallbackBtn2Label },
-                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                        btn2Label,
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
                     )
                 }
             } else null
             renderedBtn2Url = if (btn2Enabled) {
-                val useSpotifyBtn2Url = isBothPlatforms && (btn2Url.isBlank() || btn2Url == DiscordDefaults.BUTTON2_URL)
-                if (useSpotifyBtn2Url) {
-                    spotifyUrl
+                val usePlatformDefaultBtn2Url = btn2Url.isBlank() ||
+                    (btn2Url == DiscordDefaults.BUTTON2_URL)
+                if (usePlatformDefaultBtn2Url) {
+                    fallbackBtn2Url
                 } else {
                     val raw = DiscordTemplateRenderer.render(
-                        btn2Url.ifEmpty { fallbackBtn2Url },
-                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                        btn2Url,
+                        displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
                     ).ifBlank { fallbackBtn2Url }
                     sanitizeButtonUrl(raw, fallbackBtn2Url, spotifyUrl)
                 }
@@ -183,13 +185,17 @@ object DiscordActivityBuilder {
         val renderedName = if (advancedMode && !activityName.isNullOrEmpty()) {
             DiscordTemplateRenderer.render(
                 activityName,
-                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl
+                displayTitle, artistName, albumName, song.song.id, validSpotifyId, spotifyName, pookifyPlayUrl, ytUrl, appleMusicResolvedUrl
             )
         } else {
             activityName?.takeIf { it.isNotEmpty() } ?: "Pookify"
         }
 
-        val primaryTargetUrl = renderedBtn1Url ?: fallbackBtn1Url
+        val primaryTargetUrl = if (effectivePlatform == "pookify" && !advancedMode) {
+            pookifyPlayUrl
+        } else {
+            renderedBtn1Url ?: fallbackBtn1Url
+        }
         val result = DiscordActivity(
             activityType = activityType,
             name = renderedName,

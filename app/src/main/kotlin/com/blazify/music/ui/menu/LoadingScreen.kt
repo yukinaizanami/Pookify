@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */

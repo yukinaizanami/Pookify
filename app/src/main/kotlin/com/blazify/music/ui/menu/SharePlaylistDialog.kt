@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -45,7 +45,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /**
  * Hands a playlist of one's own to someone else: a square to point a camera at, or a link to
- * send. Both carry the same thing — the playlist's name and its songs — and open in Blazify.
+ * send. Both carry the same thing — the playlist's name and its songs — and open in Pookify.
  */
 @Composable
 fun SharePlaylistDialog(

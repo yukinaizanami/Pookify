@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -43,7 +43,7 @@ import com.blazify.music.db.entities.Song
 /**
  * The music already on the phone.
  *
- * Folders are remembered rather than copied: pointing Blazify at a music
+ * Folders are remembered rather than copied: pointing Pookify at a music
  * library and then finding a second copy of it inside the app would be both
  * surprising and expensive. What is stored is a row per track saying where the
  * file is, so the library fills instantly and the disk is only re-read when

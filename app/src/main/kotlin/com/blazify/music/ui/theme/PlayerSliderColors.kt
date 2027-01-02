@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -47,12 +47,12 @@ object PlayerSliderColors {
                 }
             }
             PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> {
-                // Blazify: white24 inactive track over the artwork gradient
+                // Pookify: white24 inactive track over the artwork gradient
                 Color.White.copy(alpha = 0.24f)
             }
         }
 
-        // Blazify: amber accent progress over blur/gradient backgrounds,
+        // Pookify: amber accent progress over blur/gradient backgrounds,
         // unless an override (e.g. the dynamic album colour) is provided.
         val effectiveActiveColor = activeOverride ?: when (playerBackground) {
             PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> BlazeThemeColor

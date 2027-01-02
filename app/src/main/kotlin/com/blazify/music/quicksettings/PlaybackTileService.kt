@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -19,7 +19,7 @@ import com.blazify.music.playback.MusicService
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
- * Quick Settings tile that plays or pauses Blazify. It goes through the media
+ * Quick Settings tile that plays or pauses Pookify. It goes through the media
  * session, so with nothing loaded a tap picks up the last queue again. While the
  * panel is open it follows the player, so the icon and song name stay current.
  */

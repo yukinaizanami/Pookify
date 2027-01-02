@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -233,7 +233,7 @@ import com.blazify.music.ui.theme.BlazeGradientEnd
 import com.blazify.music.ui.theme.BlazeThemeColor
 import com.blazify.music.ui.theme.ColorSaver
 import com.blazify.music.ui.theme.DefaultThemeColor
-import com.blazify.music.ui.theme.BlazifyTheme
+import com.blazify.music.ui.theme.PookifyTheme
 import com.blazify.music.ui.theme.extractThemeColor
 import com.blazify.music.ui.utils.appBarScrollBehavior
 import com.blazify.music.ui.utils.resetHeightOffset
@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // The launcher theme carries the branded splash window background; swap back
         // to the normal theme now that we're about to draw the real UI.
-        setTheme(R.style.Theme_Blazify)
+        setTheme(R.style.Theme_Pookify)
         super.onCreate(savedInstanceState)
         // Android takes its launch screen away by itself the moment the first frame is drawn.
         // Asked to animate that ourselves, it waited for the app's own thread — busy building
@@ -552,7 +552,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // No splash of our own: Android's launch screen (the logo on black)
             // covers the real loading, and the app opens straight onto Home.
-            BlazifyApp(
+            PookifyApp(
                 latestVersionName = latestVersionName,
                 onLatestVersionNameChange = { latestVersionName = it },
                 playerConnection = playerConnectionSnapshot,
@@ -568,7 +568,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun BlazifyApp(
+    private fun PookifyApp(
         latestVersionName: String,
         onLatestVersionNameChange: (String) -> Unit,
         playerConnection: PlayerConnection?,
@@ -805,7 +805,7 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        BlazifyTheme(
+        PookifyTheme(
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
             themeColor = themeColor,
@@ -1188,7 +1188,7 @@ class MainActivity : ComponentActivity() {
                     val isListenTogetherScreen =
                         currentRoute == Screens.ListenTogether.route ||
                             currentRoute == "listen_together_from_topbar"
-                    // Home renders its own Blazify header inside the content
+                    // Home renders its own Pookify header inside the content
                     shouldShowTopBar = currentRoute in topLevelScreens &&
                         currentRoute != "settings" &&
                         currentRoute != Screens.Home.route &&
@@ -1383,7 +1383,7 @@ class MainActivity : ComponentActivity() {
                                     TopAppBar(
                                         title = {
                                             if (navBackStackEntry?.destination?.route == Screens.Home.route) {
-                                                // Blazify gradient wordmark on the home screen
+                                                // Pookify gradient wordmark on the home screen
                                                 Text(
                                                     text = "Pookify",
                                                     style = MaterialTheme.typography.titleLarge.copy(
@@ -1973,7 +1973,7 @@ class MainActivity : ComponentActivity() {
                 ?: uri.getQueryParameter("room")
                 ?: uri.pathSegments.getOrNull(1)
         // "listen" anywhere in the path, not only at the front: the invite page
-        // is served from a project site, so the link reads /blazify/listen and
+        // is served from a project site, so the link reads /pookify/listen and
         // the segment it used to look for is second.
         val isListenLink =
             uri.pathSegments.any { it.equals("listen", ignoreCase = true) } ||

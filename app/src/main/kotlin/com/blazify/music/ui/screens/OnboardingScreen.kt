@@ -1,8 +1,8 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  *
- * First-run onboarding: four pages that show what Blazify does, each with a pair
+ * First-run onboarding: four pages that show what Pookify does, each with a pair
  * of phone frames illustrating the feature. Shown once, then never again.
  */
 
@@ -85,7 +85,7 @@ import com.blazify.music.ui.screens.settings.ThemePhoneMock
 import com.blazify.music.ui.screens.settings.MockPhoneWidth
 import com.blazify.music.ui.screens.settings.MockPhoneHeight
 import com.blazify.music.ui.screens.settings.ThemePhonePreview
-import com.blazify.music.ui.theme.BlazifyTheme
+import com.blazify.music.ui.theme.PookifyTheme
 import com.blazify.music.ui.theme.BlazeGradientEnd
 import com.blazify.music.ui.theme.BlazeThemeColor
 import com.materialkolor.PaletteStyle
@@ -396,7 +396,7 @@ private fun OnboardInterior(screen: OnboardScreen) {
  */
 @Composable
 private fun TogetherSampleInterior(accent: Color, pureBlack: Boolean) {
-    BlazifyTheme(darkTheme = true, pureBlack = pureBlack, themeColor = accent) {
+    PookifyTheme(darkTheme = true, pureBlack = pureBlack, themeColor = accent) {
         val cs = MaterialTheme.colorScheme
         Column(
             modifier = Modifier
@@ -608,7 +608,7 @@ private val HubPreviewHeight = 425.dp
  */
 @Composable
 private fun LookAndFeelSampleInterior(accent: Color, pureBlack: Boolean) {
-    BlazifyTheme(darkTheme = true, pureBlack = pureBlack, themeColor = accent) {
+    PookifyTheme(darkTheme = true, pureBlack = pureBlack, themeColor = accent) {
         val cs = MaterialTheme.colorScheme
         BoxWithConstraints(Modifier.fillMaxSize().background(cs.background)) {
             // The hub's own preview, laid out at its real size and shrunk to fit,

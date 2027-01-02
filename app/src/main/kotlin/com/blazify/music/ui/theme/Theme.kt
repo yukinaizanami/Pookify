@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -50,7 +50,7 @@ val BlazeBlackSurface = Color(0xFF141414)
 val BlazeBlackSurfaceHigh = Color(0xFF1F1F1F)
 
 @Composable
-fun BlazifyTheme(
+fun PookifyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,

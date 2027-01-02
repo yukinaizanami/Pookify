@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -393,7 +393,7 @@ object WhatsNewCatalog {
             ),
         )
 
-    /** Blazify's main features, the highlights first. */
+    /** Pookify's main features, the highlights first. */
     val coreFeatures: List<FeatureEntry> =
         listOf(
             FeatureEntry(

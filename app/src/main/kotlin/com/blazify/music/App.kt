@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -222,7 +222,7 @@ class App :
         // Japanese lyric romanization reads a dictionary downloaded on request
         JapaneseDictionary.init(this@App)
 
-        // Blazify's own Last.fm key when this build has one, otherwise the key the user
+        // Pookify's own Last.fm key when this build has one, otherwise the key the user
         // added in Last.fm settings (the F-Droid build ships without ours)
         if (BuildConfig.LASTFM_API_KEY.isNotEmpty()) {
             LastFM.initialize(apiKey = BuildConfig.LASTFM_API_KEY, secret = BuildConfig.LASTFM_SECRET)

@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -101,8 +101,8 @@ interface Queue {
 
 /**
  * A list the person chose to play as it is — their Liked, Downloads, a playlist, an album — as
- * opposed to songs Blazify picks for them (a song's radio, autoplay). Settings that hide kinds of
- * songs from what Blazify picks must leave these alone.
+ * opposed to songs Pookify picks for them (a song's radio, autoplay). Settings that hide kinds of
+ * songs from what Pookify picks must leave these alone.
  */
 fun Queue.isChosenList(): Boolean =
     this is ListQueue || this is YouTubePlaylistQueue || this is YouTubeAlbumRadio || this is LocalAlbumRadio

@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -288,7 +288,7 @@ object LyricsPlusProvider : LyricsProvider {
 
     /**
      * Converts a LyricsPlus JSON response to
-     * Blazify's extended LRC:
+     * Pookify's extended LRC:
      *
      *   [mm:ss.cc]{agent:v1}line text     ← multi-voice agent tag
      *   <word:startSec:endSec|word:...>   ← word-sync block (Word mode only)

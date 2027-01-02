@@ -275,10 +275,10 @@ class DiscordPresenceTest {
             advancedMode = false,
             listenPlatform = "pookify",
         )
-        assertEquals("Listen on Pookify", pookifyBtn.button1Label)
-        assertTrue(pookifyBtn.button1Url!!.startsWith("https://yukinaizanami.github.io/pookify/play.html?v=dQw4w9WgXcQ"))
-        assertEquals("Listen to Gaytube", pookifyBtn.button2Label)
-        assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", pookifyBtn.button2Url)
+        assertEquals("Get Pookify", pookifyBtn.button1Label)
+        assertEquals("https://yukinaizanami.github.io/pookify", pookifyBtn.button1Url)
+        assertEquals("Play on Pookify", pookifyBtn.button2Label)
+        assertTrue(pookifyBtn.button2Url!!.startsWith("https://yukinaizanami.github.io/pookify/play.html?v=dQw4w9WgXcQ"))
     }
 
     @Test
@@ -308,7 +308,30 @@ class DiscordPresenceTest {
         )
         assertTrue(built.button1Url!!.length <= 512)
         assertTrue(built.button1Url!!.startsWith("https://yukinaizanami.github.io/pookify/play.html?v=dQw4w9WgXcQ"))
-        assertEquals("https://github.com/yukinaizanami/Pookify", built.button2Url)
+        assertEquals("https://yukinaizanami.github.io/pookify", built.button2Url)
+
+        val premadePlatformBuilt = DiscordActivityBuilder.build(
+            song = song,
+            artistName = "Rick Astley",
+            albumName = null,
+            artistThumbnail = null,
+            songTitle = "Never Gonna Give You Up",
+            startTimestamp = 0L,
+            endTimestamp = null,
+            advancedMode = true,
+            btn1Label = "Apple Music",
+            btn1Url = "{apple.url}",
+            btn2Label = "YouTube Music",
+            btn2Url = "{youtube.url}",
+            appleMusicUrl = "https://music.apple.com/us/album/never-gonna-give-you-up/1559523357?i=1559523359",
+            listenPlatform = "pookify",
+        )
+        assertEquals(
+            "https://music.apple.com/us/album/never-gonna-give-you-up/1559523357?i=1559523359",
+            premadePlatformBuilt.button1Url,
+        )
+        assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", premadePlatformBuilt.button2Url)
+        assertEquals(5, DiscordDefaults.PREMADE_BUTTON_LINKS.size)
 
         val spotifyBuilt = DiscordActivityBuilder.build(
             song = song,

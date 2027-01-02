@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -165,7 +165,7 @@ internal const val OUT_S = .2f
  * The line stills and the live preview are taken from: the first one that stays on screen a
  * while, or -1 when there are none. A part chosen on the song can begin with a line already being
  * sung; that line started before the video (its start is below 0) and is gone in a moment, and a
- * still taken from it fell on the first frame, before the words, the song's name and Blazify's
+ * still taken from it fell on the first frame, before the words, the song's name and Pookify's
  * mark have come in.
  */
 internal fun leadLine(lines: List<VideoLine>, seconds: Float): Int {
@@ -174,7 +174,7 @@ internal fun leadLine(lines: List<VideoLine>, seconds: Float): Int {
     return lines.indices.firstOrNull { shown(it) >= .8f } ?: lines.indices.maxBy { shown(it) }
 }
 
-/** The Blazify flame and name, small, in a corner the looks leave free. */
+/** The Pookify flame and name, small, in a corner the looks leave free. */
 internal class Mark(
     private val logo: Bitmap,
     fonts: VideoFonts,
@@ -333,7 +333,7 @@ private class PosterLyricScene(
                 }
             }
         }
-        // Foot: the cover and its name, and Blazify.
+        // Foot: the cover and its name, and Pookify.
         val fi = an(t, .1f, .5f, Ease.decel)
         c.drawBitmapAt(art, 80f, H - 330f, fi)
         c.drawLayout(title, 80f + 150f + 32f, H - 330f + 30f, fi)

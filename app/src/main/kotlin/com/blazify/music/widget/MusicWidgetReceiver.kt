@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -24,7 +24,7 @@ import javax.inject.Inject
 class MusicWidgetReceiver : AppWidgetProvider() {
 
     @Inject
-    lateinit var widgetManager: BlazifyWidgetManager
+    lateinit var widgetManager: PookifyWidgetManager
 
     override fun onUpdate(
         context: Context,

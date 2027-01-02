@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -38,7 +38,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /*
- * Blazify's screens as the mock-up draws them, laid out like the real ones: Home with its
+ * Pookify's screens as the mock-up draws them, laid out like the real ones: Home with its
  * header, greeting card and search bar, the mini player and navigation bar, the player, and
  * the screens and sheets the journeys open.
  */
@@ -68,7 +68,7 @@ private val MOODS = listOf("Energize", "Relax", "Feel good", "Commute", "Focus")
 private const val PLAYLIST = "Mira Vale Mix"
 
 /**
- * Home as Blazify draws it: header, greeting card with the hero picture, search bar, mood chips,
+ * Home as Pookify draws it: header, greeting card with the hero picture, search bar, mood chips,
  * Quick picks, and further down the Trending shelf; scrolled up by [scroll].
  */
 internal fun DrawScope.home(
@@ -78,7 +78,7 @@ internal fun DrawScope.home(
 ) = with(p) {
     drawRect(c.panel)
     translate(top = -scroll * u) {
-        // Header: account | logo + Blazify | settings, the two icons in the theme's colour.
+        // Header: account | logo + Pookify | settings, the two icons in the theme's colour.
         if (account == 0) {
             icon(a.person, 14.4f, 27.7f, 10f, c.accent, u)
         } else {
@@ -212,7 +212,7 @@ internal const val PLAYER_ROW_Y = 293.9f
 internal val PLAYER_ROW_X = floatArrayOf(23.75f, 57.8f, 91.9f, 126.25f)
 
 /**
- * The Classic player as Blazify draws it: Now Playing over the playlist, the cover, the song
+ * The Classic player as Pookify draws it: Now Playing over the playlist, the cover, the song
  * with like, colours and more, the seek bar, the controls, and Queue, Cast, Sleep timer and
  * Lyrics along the bottom. [video] fades the song's video in behind it, as Video Art does.
  */

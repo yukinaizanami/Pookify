@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -277,7 +277,7 @@ import com.blazify.music.utils.cipher.CipherDeobfuscator
 import com.blazify.music.utils.dataStore
 import com.blazify.music.utils.get
 import com.blazify.music.utils.reportException
-import com.blazify.music.widget.BlazifyWidgetManager
+import com.blazify.music.widget.PookifyWidgetManager
 import com.blazify.music.widget.MusicWidgetReceiver
 import com.blazify.music.widget.PlaylistWidgetReceiver
 import com.blazify.music.ui.utils.resize
@@ -359,7 +359,7 @@ class MusicService :
     lateinit var eqProfileRepository: EQProfileRepository
 
     @Inject
-    lateinit var widgetManager: BlazifyWidgetManager
+    lateinit var widgetManager: PookifyWidgetManager
 
     @Inject
     lateinit var listenTogetherManager: com.blazify.music.listentogether.ListenTogetherManager
@@ -900,7 +900,7 @@ class MusicService :
             // background by something binding to it, which is how Android Auto, a car or a watch
             // connects. A bound service may run without being in the foreground, and it still
             // needs its player and session: stopping here left Android Auto loading forever
-            // (Blazify 9.20.0, Android 16). It comes into the foreground once music plays.
+            // (Pookify 9.20.0, Android 16). It comes into the foreground once music plays.
             Timber.tag(TAG).w("Created in the background without the foreground; carrying on as a bound service")
             ProblemLog.note("Service", "created in the background (Android Auto or another app connecting); started without the foreground")
         }
@@ -1727,7 +1727,7 @@ class MusicService :
         }
         scope.launch {
             // In a car the setting is set aside: a car plays only the app that holds the sound,
-            // so a Blazify that never took it or gave it up could not be paused by another app
+            // so a Pookify that never took it or gave it up could not be paused by another app
             // and kept the car's speakers to itself.
             dataStore.data.map { it[IgnoreAudioFocusKey] ?: false }.distinctUntilChanged()
                 .combine(CarConnection.connected(this@MusicService)) { ignore, inCar -> ignore && !inCar }
@@ -2457,7 +2457,7 @@ class MusicService :
 
     /**
      * Remembers what [queue] started from: the tapped song (or the song it opens on), and
-     * which of its songs came from Blazify's picks rather than the listener's own list.
+     * which of its songs came from Pookify's picks rather than the listener's own list.
      */
     private fun noteQueueStarted(
         queue: Queue,
@@ -2548,7 +2548,7 @@ class MusicService :
                             // one song in it), so hiding videos left nothing after the song that
                             // was tapped: Next did nothing and the music stopped at its end. When
                             // that would empty the queue, play the videos as songs instead.
-                            // "Hide video songs" is for what Blazify picks (radio, autoplay,
+                            // "Hide video songs" is for what Pookify picks (radio, autoplay,
                             // results). A list the person chose — Liked, Downloads, a playlist —
                             // plays what it shows, or the queue held 5 of Liked's 41 songs.
                             // The saved queue comes back as it was: its picks were filtered when they came in.
@@ -2559,7 +2559,7 @@ class MusicService :
                         .filterHidden(dataStore.get(HiddenSongIdsKey, emptySet()))
                             .filterBlockedArtists(dataStore.get(BlockedArtistsKey, emptySet()))
                         .let { status ->
-                            // Only in what Blazify picks: one-minute "Trending Version" cuts filled
+                            // Only in what Pookify picks: one-minute "Trending Version" cuts filled
                             // radios after a full-length song. A list the person chose plays as it is.
                             if (!queue.isBlazifyPick() || restoringQueue) {
                                 status

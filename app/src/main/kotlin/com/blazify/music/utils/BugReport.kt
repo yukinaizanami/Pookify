@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -58,7 +58,7 @@ object BugReport {
     @Volatile
     var playerState: (() -> String)? = null
 
-    /** The output picked in Blazify's own sound output menu, if one was; Android chooses otherwise. */
+    /** The output picked in Pookify's own sound output menu, if one was; Android chooses otherwise. */
     @Volatile
     var chosenOutput: String? = null
 

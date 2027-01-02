@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -33,7 +33,7 @@ import java.util.zip.ZipFile
  * The Japanese reading dictionary that turns Japanese lyrics into English letters.
  *
  * It is 13 MB, half of the app, and only people who read Japanese lyrics need it, so it is
- * no longer packed into the APK. The first time it would be used, Blazify asks, then downloads
+ * no longer packed into the APK. The first time it would be used, Pookify asks, then downloads
  * the official kuromoji-ipadic 0.9.0 jar from Maven Central, checks its SHA-256 and keeps the
  * dictionary files in app storage.
  */

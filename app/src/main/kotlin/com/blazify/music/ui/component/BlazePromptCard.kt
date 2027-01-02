@@ -1,8 +1,8 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  *
- * The card the app asks things with: a new version is ready, or would you star Blazify. One
+ * The card the app asks things with: a new version is ready, or would you star Pookify. One
  * compact card, an object drawn in 3D breaking out of its top edge, a title, two lines and two
  * buttons. The objects are drawn here rather than shipped as pictures, so they stay sharp at
  * any size and follow light and dark themes.
@@ -306,7 +306,7 @@ private fun DrawScope.drawSkyNotes(time: Float, ink: Color) {
 }
 
 /**
- * The update picture: a glossy rocket climbing to the right, the Blazify logo in its porthole,
+ * The update picture: a glossy rocket climbing to the right, the Pookify logo in its porthole,
  * and smoke and notes tumbling out of its exhaust.
  */
 fun DrawScope.drawRocket(time: Float, logo: ImageBitmap) = inUnits { u ->
@@ -448,7 +448,7 @@ fun DrawScope.drawRocket(time: Float, logo: ImageBitmap) = inUnits { u ->
                 radius = 8.6f * u,
                 center = port,
             )
-            // The Blazify logo behind the glass, in amber.
+            // The Pookify logo behind the glass, in amber.
             val logoSide = (14f * u).toInt()
             drawImage(
                 logo,

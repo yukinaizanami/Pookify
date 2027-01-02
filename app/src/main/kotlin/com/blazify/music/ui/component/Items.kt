@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  * 
@@ -1175,7 +1175,7 @@ fun MediaMetadataListItem(
                 isSelected = isSelected,
                 isActive = isActive,
                 isPlaying = isPlaying,
-                // The queue's own artwork, rounded like the rest of Blazify rather than
+                // The queue's own artwork, rounded like the rest of Pookify rather than
                 // the 3dp corner the lists inherited.
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.size(ListThumbnailSize)

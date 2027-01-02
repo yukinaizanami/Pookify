@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  *
  * Selectable mini-player LAYOUTS. Colours stay dynamic (album-art driven);

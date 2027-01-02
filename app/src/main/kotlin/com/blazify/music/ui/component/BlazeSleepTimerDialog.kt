@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -56,7 +56,7 @@ import com.blazify.music.utils.makeTimeString
 import kotlin.math.roundToInt
 
 /**
- * Blazify-style sleep timer dialog: big time readout, 15/30/45/60m preset chips,
+ * Pookify-style sleep timer dialog: big time readout, 15/30/45/60m preset chips,
  * amber CANCEL/START pill buttons, an end-of-song option, and a live countdown with
  * END/RESET while a timer is running.
  */

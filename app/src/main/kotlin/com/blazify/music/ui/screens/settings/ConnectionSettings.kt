@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -161,7 +161,7 @@ private suspend fun testConnection(
     }.getOrDefault(TestResult.Failed)
 }
 
-/** Starts Blazify again, so every connection is made anew with the saved proxy. */
+/** Starts Pookify again, so every connection is made anew with the saved proxy. */
 private fun restartApp(context: Context) {
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     context.startActivity(Intent.makeRestartActivityTask(launch.component))
@@ -183,7 +183,7 @@ fun ConnectionSettings(
     val (proxyPassword, onProxyPasswordChange) = rememberPreference(ProxyPasswordKey, defaultValue = "")
     val (secureDns, onSecureDnsChange) = rememberEnumPreference(SecureDnsKey, defaultValue = NetworkRoute.SecureDns.OFF)
 
-    // What the app is using right now: the proxy is picked up when Blazify starts.
+    // What the app is using right now: the proxy is picked up when Pookify starts.
     val runningProxy = remember { (YouTube.proxy?.address() as? InetSocketAddress)?.let { "${it.hostString}:${it.port}" } }
     val savedProxy = if (proxyEnabled) parseProxyAddress(proxyUrl.orBlankIfPlaceholder()) else null
     val restartNeeded = runningProxy != savedProxy

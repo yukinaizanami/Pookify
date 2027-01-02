@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -818,7 +818,7 @@ fun HomeScreen(
     // reaches the internet (Wi-Fi with its line down, a data pack run out) gets the songs on the
     // phone too while there are any: asking YouTube there started a mix that could not load,
     // and played one song.
-    // The same when Blazify itself found YouTube out of reach a little while ago, which Android
+    // The same when Pookify itself found YouTube out of reach a little while ago, which Android
     // can take a long time to notice: then YouTube is asked again first, for a few seconds.
     val offlineOr: (first: Set<String>, online: () -> Unit) -> Unit = { first, online ->
         when {
@@ -1335,7 +1335,7 @@ fun HomeScreen(
                 state = lazylistState,
                 contentPadding = homePadding,
             ) {
-                // Blazify header: account | logo + wordmark | settings,
+                // Pookify header: account | logo + wordmark | settings,
                 // greeting card with overflowing hero image, and search bar
                 item(key = "blaze_header") {
                     val speedDialTitle = stringResource(R.string.speed_dial)

@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -56,7 +56,7 @@ sealed class LyricsListItem {
 }
 
 /**
- * Instrumental-break indicator — Blazify's own composition: a large treble clef
+ * Instrumental-break indicator — Pookify's own composition: a large treble clef
  * that breathes and fills with a white→accent gradient as the interlude
  * progresses, with little music notes rising and fading upward around it.
  * Everything is in the dynamic theme colour.

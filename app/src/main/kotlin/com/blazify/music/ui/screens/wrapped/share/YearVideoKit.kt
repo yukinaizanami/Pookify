@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -285,7 +285,7 @@ internal class Grain(seed: Int = 7) {
     }
 }
 
-/** The small Blazify flame and name at the bottom: the one fade in the whole video, at the end. */
+/** The small Pookify flame and name at the bottom: the one fade in the whole video, at the end. */
 internal class Wordmark(
     private val logo: Bitmap,
     fonts: VideoFonts,

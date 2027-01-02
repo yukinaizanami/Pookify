@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -48,7 +48,7 @@ class RadioSession(
     fun generationOf(id: String): Int = generation[id] ?: UNKNOWN_GENERATION
 
     /**
-     * Songs that joined the queue. [fromRadioOf] is the song whose radio (or other list Blazify
+     * Songs that joined the queue. [fromRadioOf] is the song whose radio (or other list Pookify
      * picked) brought them, or null for songs the listener chose themselves (a playlist, Liked).
      * A song keeps the first generation it was seen with.
      */

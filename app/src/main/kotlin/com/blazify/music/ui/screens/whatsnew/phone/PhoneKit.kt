@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -37,7 +37,7 @@ import java.util.Calendar
 import kotlin.math.min
 
 /*
- * A phone with Blazify on it, drawn in code: the frame, and the pieces the screens and the
+ * A phone with Pookify on it, drawn in code: the frame, and the pieces the screens and the
  * journeys share. Screens are laid out on a 150 × 320 screen, the frame adds 5 all round.
  */
 

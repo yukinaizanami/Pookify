@@ -2,6 +2,8 @@ package com.blazify.music.discord
 
 import com.blazify.music.utils.SpotifyTrackCache
 import timber.log.Timber
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 object DiscordTemplateRenderer {
     private const val TAG = "DiscordSvc"
@@ -15,6 +17,8 @@ object DiscordTemplateRenderer {
         spotifyId: String = "",
         spotifyName: String = "",
         pookifyUrl: String = "",
+        youtubeUrl: String = "",
+        appleMusicUrl: String = "",
     ): String {
         val effectiveSpotifyName = spotifyName.ifBlank { title }
         val validSpotifyId = spotifyId.takeIf { it.length == 22 }.orEmpty()
@@ -28,6 +32,18 @@ object DiscordTemplateRenderer {
                 DiscordDefaults.POOKIFY_PLAY_BASE_URL
             }
         }
+        val cleanQuery by lazy { SpotifyTrackCache.cleanTrackQuery(artist, title) }
+        val encodedQuery by lazy { URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8.name()) }
+        val effectiveYoutubeUrl = youtubeUrl.ifBlank {
+            if (songId.length == 11 && !songId.startsWith("LOCAL_")) {
+                "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId"
+            } else {
+                "https://music.youtube.com/search?q=$encodedQuery"
+            }
+        }
+        val effectiveAppleUrl = appleMusicUrl.ifBlank {
+            "https://music.apple.com/search?term=$encodedQuery"
+        }
         val result = template
             // Support both https://open.spotify.com/track/{spotify.id} and {song.id} seamlessly
             .replace("https://open.spotify.com/track/{spotify.id}", effectiveSpotifyUrl)
@@ -37,8 +53,10 @@ object DiscordTemplateRenderer {
             .replace("{song.name}", title)
             .replace("{song.id}", songId)
             .replace("{pookify.url}", effectivePookifyUrl)
-            .replace("{get.pookify}", DiscordDefaults.POOKIFY_GITHUB_URL)
-            .replace("{pookify.get}", DiscordDefaults.POOKIFY_GITHUB_URL)
+            .replace("{get.pookify}", DiscordDefaults.POOKIFY_GET_URL)
+            .replace("{pookify.get}", DiscordDefaults.POOKIFY_GET_URL)
+            .replace("{youtube.url}", effectiveYoutubeUrl)
+            .replace("{apple.url}", effectiveAppleUrl)
             .replace("{spotify.id}", validSpotifyId)
             .replace("{spotify.name}", effectiveSpotifyName)
             .replace("{spotify.url}", effectiveSpotifyUrl)
@@ -55,6 +73,8 @@ object DiscordTemplateRenderer {
         "{song.id}",
         "{pookify.url}",
         "{get.pookify}",
+        "{youtube.url}",
+        "{apple.url}",
         "{spotify.name}",
         "{spotify.id}",
         "{spotify.url}",

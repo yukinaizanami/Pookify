@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -17,7 +17,7 @@ data class ListenTogetherServer(
     val operator: String
 )
 
-// The Meowery allows Pookify (com.pookify.music) and Pookify-Desktop to host and join rooms
+// The Meowery allows Pookify (com.blazify.music) and Pookify-Desktop to host and join rooms
 // together on the same shared default server. Legacy Render server remains as secondary fallback.
 object ListenTogetherServers {
     private const val ServersJson = """

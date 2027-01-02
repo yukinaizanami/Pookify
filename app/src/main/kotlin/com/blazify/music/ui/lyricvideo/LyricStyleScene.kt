@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -84,7 +84,7 @@ internal class StyleLyricScene(
     val textScale: Float get() = size
     private val pace = look.pace.k
 
-    // The frame: its height, and the room kept for Blazify's mark above and the song's name below.
+    // The frame: its height, and the room kept for Pookify's mark above and the song's name below.
     private val fh = look.shape.h
     private val tall = look.shape == VideoShape.TALL
     private val markY = if (tall) 140f else 64f
@@ -347,7 +347,7 @@ internal class StyleLyricScene(
             }
         }
 
-        // The song's name at the foot, Blazify at the top.
+        // The song's name at the foot, Pookify at the top.
         val fi = an(t, .1f, .5f, Ease.decel)
         if (footArt != null) {
             bmpPaint.alpha = (fi * 255).toInt()
@@ -378,7 +378,7 @@ internal class StyleLyricScene(
     /** Where the words' middle goes, as placed, kept clear of the sides. */
     private fun centreX(w: Float): Float = if (w >= W - SIDE * 2) W / 2f else (place.x * W).coerceIn(SIDE + w / 2f, W - SIDE - w / 2f)
 
-    /** The same up and down, clear of Blazify's mark and the song's name. */
+    /** The same up and down, clear of Pookify's mark and the song's name. */
     private fun centreY(h: Float): Float = if (h >= fh - top - bottom) (top + fh - bottom) / 2f else (place.y * fh).coerceIn(top + h / 2f, fh - bottom - h / 2f)
 
     /** The outline, shadow or glow under the words, as strong as they are. */

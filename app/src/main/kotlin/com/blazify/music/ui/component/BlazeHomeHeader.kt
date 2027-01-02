@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -105,7 +105,7 @@ import java.util.Calendar
 private val SearchRowHeight = 52.dp
 
 /**
- * Blazify home header, ported from the original Flutter app:
+ * Pookify home header, ported from the original Flutter app:
  * top row (account | logo + wordmark | settings), greeting card with the
  * hero image overflowing above the card, and a rounded search bar.
  */

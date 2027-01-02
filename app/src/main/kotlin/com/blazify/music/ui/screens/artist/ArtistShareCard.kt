@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -38,7 +38,7 @@ import java.util.Locale
 
 /**
  * The picture Share makes for an artist: their photo, their name and, when there is history,
- * your plays, time listened and their place in your year, with the Blazify mark at the foot.
+ * your plays, time listened and their place in your year, with the Pookify mark at the foot.
  * Drawn off the main thread at a fixed 1080 × 1350, the shape the Wrapped cards use.
  */
 object ArtistShareCard {
@@ -133,7 +133,7 @@ object ArtistShareCard {
         val width = (W - margin * 2).toInt()
         var bottom = H - 72f
 
-        // The Blazify mark at the foot.
+        // The Pookify mark at the foot.
         val logo = BitmapFactory.decodeResource(res, R.drawable.blaze_logo)
         val logoSize = 72f
         if (logo != null) {

@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -116,7 +116,7 @@ private fun calculateThumbnailDimensions(
     containerWidth: Dp,
     containerHeight: Dp = containerWidth,
     horizontalPadding: Dp = PlayerHorizontalPadding,
-    // Blazify: 20dp rounded album art in the full player
+    // Pookify: 20dp rounded album art in the full player
     cornerRadius: Dp = 20.dp,
     isLandscape: Boolean = false
 ): ThumbnailDimensions {

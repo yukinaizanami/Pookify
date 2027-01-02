@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -21,7 +21,7 @@ import com.blazify.music.R
 
 /**
  * What every cover shows while it loads, and in place of one that is missing: a quiet tile
- * with the Blazify logo in black and white in the middle. It used to be the music-note icon
+ * with the Pookify logo in black and white in the middle. It used to be the music-note icon
  * stretched edge to edge, which read as a broken picture rather than one on its way.
  *
  * Set once on the app's image loader, so every cover in the app gets it.

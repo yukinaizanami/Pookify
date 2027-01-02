@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -98,7 +98,7 @@ import com.blazify.music.ui.component.Material3SettingsItem
 import com.blazify.music.ui.player.MiniPlayerDesign
 import com.blazify.music.ui.player.PlayerDesign
 import com.blazify.music.ui.theme.BlazeThemeColor
-import com.blazify.music.ui.theme.BlazifyTheme
+import com.blazify.music.ui.theme.PookifyTheme
 import com.blazify.music.ui.theme.DefaultThemeColor
 import com.blazify.music.utils.rememberEnumPreference
 import com.blazify.music.utils.rememberPreference
@@ -555,7 +555,7 @@ internal fun LyricsSampleInterior(
         DarkMode.ON -> true
         DarkMode.OFF -> false
     }
-    BlazifyTheme(darkTheme = useDark, pureBlack = pureBlack, themeColor = themeColor) {
+    PookifyTheme(darkTheme = useDark, pureBlack = pureBlack, themeColor = themeColor) {
         val cs = MaterialTheme.colorScheme
         val pc = LocalPlayerConnection.current
         val meta by (pc?.mediaMetadata ?: remember { MutableStateFlow<MediaMetadata?>(null) }).collectAsState()

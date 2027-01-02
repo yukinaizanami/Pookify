@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -13,7 +13,7 @@ import android.util.Base64
  *
  * The link carries the playlist's name and its songs' YouTube ids, nothing else, and carries
  * them after the "#": a browser never sends that part to a server, so sharing a playlist does
- * not tell the site what is in it. Opened on a phone with Blazify it lands in the app; opened
+ * not tell the site what is in it. Opened on a phone with Pookify it lands in the app; opened
  * anywhere else it lands on a page that offers the app.
  *
  * Ids are eleven characters each and go one after another with nothing between them, which

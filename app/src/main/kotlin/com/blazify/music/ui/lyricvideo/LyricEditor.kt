@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -119,7 +119,7 @@ internal val SIMPLE_STYLES = listOf(LyricTextStyle.KARAOKE, LyricTextStyle.BLUR,
 /**
  * Photos' words: plain white with a soft shadow so they read on any picture, in the middle, a
  * little smaller than Your style's; the photo filter, dark edges and grain are shared with it.
- * The sung words light up in Your style's highlight when one was picked, else Blazify's amber:
+ * The sung words light up in Your style's highlight when one was picked, else Pookify's amber:
  * the cover's own colour (the automatic choice) vanished on photos of the same colour.
  */
 internal fun photoText(

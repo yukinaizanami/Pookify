@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -34,7 +34,7 @@ private const val LINK = "open.spotify.com/playlist/37i9dQ…"
 
 /**
  * Import playlist as it is: the six apps' marks above one link field; a Spotify link goes in,
- * its mark pops into the field and lifts out of the row, the finger taps Import. Then Blazify's
+ * its mark pops into the field and lifts out of the row, the finger taps Import. Then Pookify's
  * flame fills with the amber wave while the songs come in beside it, each with its tick (one
  * with a cross, as in a real import), and the tick lands on the flame at the end.
  */

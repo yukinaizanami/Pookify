@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.blazify.music.R
-import com.blazify.music.ui.theme.BlazifyTheme
+import com.blazify.music.ui.theme.PookifyTheme
 import com.blazify.music.utils.CrashHandler
 import java.io.File
 import java.text.SimpleDateFormat
@@ -61,7 +61,7 @@ class CrashActivity : ComponentActivity() {
         
         setContent {
             val darkTheme = isSystemInDarkTheme()
-            BlazifyTheme(darkTheme = darkTheme) {
+            PookifyTheme(darkTheme = darkTheme) {
                 CrashScreen(
                     crashLog = crashLog,
                     onClose = { finishAffinity() },

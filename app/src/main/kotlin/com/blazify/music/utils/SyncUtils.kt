@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * OuterTune Project Copyright (C) 2025
  * Licensed under GPL-3.0 | See NOTICE for contributors

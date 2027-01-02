@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -67,7 +67,7 @@ object Updater {
      * nothing to be done from this side.
      *
      * What this trusts, plainly: whoever controls the website decides where the
-     * backup downloads come from. What it cannot do is replace Blazify with
+     * backup downloads come from. What it cannot do is replace Pookify with
      * something else — Android refuses an update that is not signed with the
      * same key, so a wrong answer can at worst offer a download that will not
      * install. Only https addresses are accepted.

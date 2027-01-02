@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -452,7 +452,7 @@ fun OnlineSearchScreen(
             }
         }
 
-        // Blazify: when the box is empty, show recent searches as a horizontal
+        // Pookify: when the box is empty, show recent searches as a horizontal
         // "Recent Searches" chip rail (ported from the Flutter app). While typing,
         // fall back to the standard vertical history rows.
         if (query.isEmpty()) {
@@ -857,7 +857,7 @@ fun OnlineSearchScreen(
 }
 
 /**
- * Blazify: the "Recent Searches" block shown when the search box is empty.
+ * Pookify: the "Recent Searches" block shown when the search box is empty.
  *
  * Two rows of chips that scroll sideways, so recent searches never take more
  * than two lines above Browse however many there are. Two rows show twice what

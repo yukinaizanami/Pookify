@@ -1,8 +1,8 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  *
- * The Blazify logo dressed for each festival, drawn live. Everything is laid out on the logo's
+ * The Pookify logo dressed for each festival, drawn live. Everything is laid out on the logo's
  * own 256-unit square, the same one its image uses, so a decoration never makes the logo
  * bigger: it only fills the empty space the logo already has around it. The festive colours
  * are the same in light and dark mode; only the logo itself follows the theme.

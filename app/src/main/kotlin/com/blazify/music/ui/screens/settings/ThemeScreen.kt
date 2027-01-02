@@ -115,7 +115,7 @@ import com.blazify.music.constants.UseNewMiniPlayerDesignKey
 import com.blazify.music.ui.player.MiniPlayerDesign
 import com.blazify.music.ui.theme.BlazeThemeColor
 import com.blazify.music.ui.theme.DefaultThemeColor
-import com.blazify.music.ui.theme.BlazifyTheme
+import com.blazify.music.ui.theme.PookifyTheme
 import com.blazify.music.utils.rememberEnumPreference
 import com.blazify.music.utils.rememberPreference
 
@@ -126,7 +126,7 @@ data class ThemePalette(
 
 val PaletteColors = listOf(
     ThemePalette(R.string.palette_dynamic, Color.Transparent), // Sentinel for System/Dynamic colors
-    ThemePalette(R.string.palette_blaze, BlazeThemeColor), // Blazify brand color (default)
+    ThemePalette(R.string.palette_blaze, BlazeThemeColor), // Pookify brand color (default)
     ThemePalette(R.string.palette_crimson, Color(0xFFEC5464)), // Slightly shifted from DefaultThemeColor (0xFFED5564) to avoid conflict
     ThemePalette(R.string.palette_rose, Color(0xFFD81B60)),
     ThemePalette(R.string.palette_purple, Color(0xFF8E24AA)),
@@ -141,8 +141,7 @@ val PaletteColors = listOf(
     ThemePalette(R.string.palette_lime, Color(0xFFC0CA33)),
     ThemePalette(R.string.palette_yellow, Color(0xFFFDD835)),
     ThemePalette(R.string.palette_amber, Color(0xFFFFB300)),
-    ThemePalette(R.string.palette_orange, Color(0xFFFB8C00)),
-    ThemePalette(R.string.palette_deep_orange, Color(0xFFF4511E)),
+    ThemePalette(R.string.palette_pink_light, Color(0xFFFFC1E3)),
     ThemePalette(R.string.palette_brown, Color(0xFF6D4C41)),
     ThemePalette(R.string.palette_grey, Color(0xFF757575)),
     ThemePalette(R.string.palette_blue_grey, Color(0xFF546E7A)),
@@ -819,7 +818,7 @@ private fun greetingLineRes(): Int {
     }
 }
 
-/** A realistic mini Blazify home rendered with the chosen theme, so changes preview live. */
+/** A realistic mini Pookify home rendered with the chosen theme, so changes preview live. */
 @Composable
 internal fun ThemePhonePreview(
     darkMode: DarkMode,
@@ -856,7 +855,7 @@ internal fun ThemePhonePreview(
     val previewPaletteStyle = remember(previewPaletteStyleName) {
         runCatching { PaletteStyle.valueOf(previewPaletteStyleName) }.getOrDefault(PaletteStyle.TonalSpot)
     }
-    BlazifyTheme(
+    PookifyTheme(
         darkTheme = useDark,
         pureBlack = pureBlack,
         themeColor = themeColor,

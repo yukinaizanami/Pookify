@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -256,7 +256,7 @@ private fun DrawScope.preview(
             }
         }
     }
-    // Blazify's mark in the corner, as on every video.
+    // Pookify's mark in the corner, as on every video.
     centredText(measurer, "Pookify", x + 18f, y + h - 8f, 5f, (if (poster) c.onAccent else Color.White).fade(0.85f * alpha), u)
 }
 

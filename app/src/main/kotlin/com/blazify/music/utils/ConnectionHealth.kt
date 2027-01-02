@@ -19,7 +19,7 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * Whether YouTube can really be reached, as Blazify last found out for itself.
+ * Whether YouTube can really be reached, as Pookify last found out for itself.
  *
  * Android goes on calling a network connected long after it has stopped carrying anything: Wi-Fi
  * whose line is down, mobile data whose pack has run out. Trusting it, a shuffle asked YouTube for
@@ -59,7 +59,7 @@ object ConnectionHealth {
 
     /**
      * Whether there is no working connection: none at all, or one Android has not confirmed
-     * reaches the internet, or one Blazify found dead a little while ago, where YouTube is then
+     * reaches the internet, or one Pookify found dead a little while ago, where YouTube is then
      * asked directly and does not answer. A confirmed connection is taken at its word, as Home's
      * buttons take it, so nothing is asked when the connection is fine.
      */

@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -128,7 +128,7 @@ fun LastFMSettings(
     var isLoggingIn by rememberSaveable { mutableStateOf(false) }
     var loginError by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Builds without Blazify's Last.fm key (F-Droid) need the user's own before logging in
+    // Builds without Pookify's Last.fm key (F-Droid) need the user's own before logging in
     val needsOwnKey = BuildConfig.LASTFM_API_KEY.isEmpty()
     var userApiKey by rememberPreference(LastFMUserApiKeyKey, "")
     var userSecret by rememberPreference(LastFMUserSecretKey, "")

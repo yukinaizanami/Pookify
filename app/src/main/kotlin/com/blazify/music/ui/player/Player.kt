@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -815,7 +815,7 @@ fun BottomSheetPlayer(
                 // A tenth of a second while the player is open, for the seek bar and the lyrics.
                 // Folded into the mini player, half a second: its ring moves less than a pixel a
                 // step either way, and each step repaints the whole screen behind it — at ten a
-                // second that was most of what keeping Blazify open while it played cost.
+                // second that was most of what keeping Pookify open while it played cost.
                 delay(if (collapsed) 500 else 100)
                 if (sliderPosition == null) { // Only update if user isn't dragging
                     position = playerConnection.player.currentPosition
@@ -1583,7 +1583,7 @@ fun BottomSheetPlayer(
                                 )
                             }
                         } else {
-                            // Blazify layout: favorite heart next to the title (share lives in the more menu)
+                            // Pookify layout: favorite heart next to the title (share lives in the more menu)
                             val isEpisode = currentSong?.song?.isEpisode == true
                             val isFavorite = if (isEpisode) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true
                             Box(
@@ -1932,7 +1932,7 @@ fun BottomSheetPlayer(
                                     .padding(horizontal = PlayerHorizontalPadding),
                         ) {
                             Box(modifier = Modifier.weight(1f)) {
-                                // Blazify layout: shuffle on the far left, accent-tinted when on
+                                // Pookify layout: shuffle on the far left, accent-tinted when on
                                 val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
                                 ResizableIconButton(
                                     icon = R.drawable.shuffle,
@@ -2033,7 +2033,7 @@ fun BottomSheetPlayer(
                             }
 
                             Box(modifier = Modifier.weight(1f)) {
-                                // Blazify layout: repeat on the far right, accent-tinted when active
+                                // Pookify layout: repeat on the far right, accent-tinted when active
                                 ResizableIconButton(
                                     icon =
                                         when (repeatMode) {

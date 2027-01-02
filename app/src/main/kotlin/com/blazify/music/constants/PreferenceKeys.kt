@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
@@ -299,7 +299,7 @@ val ListenTogetherSessionTimestampKey = longPreferencesKey("listenTogetherSessio
 
 val LastFMSessionKey = stringPreferencesKey("lastfmSession")
 val LastFMUsernameKey = stringPreferencesKey("lastfmUsername")
-// The user's own Last.fm API account, for builds that ship without Blazify's (F-Droid)
+// The user's own Last.fm API account, for builds that ship without Pookify's (F-Droid)
 val LastFMUserApiKeyKey = stringPreferencesKey("lastfmUserApiKey")
 val LastFMUserSecretKey = stringPreferencesKey("lastfmUserSecret")
 val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")

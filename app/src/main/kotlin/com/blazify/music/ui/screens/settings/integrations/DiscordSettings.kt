@@ -756,11 +756,11 @@ fun DiscordSettings(
                                         "both" -> "Both (YouTube Music + Spotify)"
                                         "applemusic" -> "Listen on Apple Music"
                                         "ytmusic" -> "Listen on YouTube Music"
-                                        else -> "Play on Pookify (Opens Pookify / GitHub)"
+                                        else -> "Default: Get Pookify + Play on Pookify"
                                     },
                                 )
                                 val options = listOf(
-                                    "pookify" to "Play on Pookify",
+                                    "pookify" to "Get + Play Pookify",
                                     "spotify" to "Spotify",
                                     "ytmusic" to "YouTube Music",
                                     "both" to "YT + Spotify",
@@ -1095,6 +1095,7 @@ fun DiscordSettings(
         TemplateFieldDialog(
             title = "${stringResource(R.string.discord_button_1)} — ${stringResource(R.string.discord_button_url)}",
             value = btn1Url,
+            showPremadeLinks = true,
             onDone = {
                 onBtn1UrlChange(it)
                 coroutineScope.launch(Dispatchers.IO) {
@@ -1125,6 +1126,7 @@ fun DiscordSettings(
         TemplateFieldDialog(
             title = "${stringResource(R.string.discord_button_2)} — ${stringResource(R.string.discord_button_url)}",
             value = btn2Url,
+            showPremadeLinks = true,
             onDone = {
                 onBtn2UrlChange(it)
                 coroutineScope.launch(Dispatchers.IO) {
@@ -1156,7 +1158,7 @@ fun DiscordSettings(
                     "both" -> "Both (YouTube Music + Spotify)"
                     "applemusic" -> "Listen on Apple Music"
                     "ytmusic" -> "Listen on YouTube Music"
-                    else -> "Play on Pookify (Opens Pookify / GitHub)"
+                    else -> "Default: Get Pookify + Play on Pookify"
                 }
             },
         )
@@ -1355,6 +1357,7 @@ fun DiscordSettings(
 private fun TemplateFieldDialog(
     title: String,
     value: String,
+    showPremadeLinks: Boolean = false,
     onDone: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1385,7 +1388,34 @@ private fun TemplateFieldDialog(
             keyboardActions = KeyboardActions(onDone = { onDone(text); onDismiss() }),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (showPremadeLinks) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Premade Links",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                DiscordDefaults.PREMADE_BUTTON_LINKS.forEach { preset ->
+                    FilterChip(
+                        selected = text.trim() == preset.url,
+                        onClick = { text = preset.url },
+                        label = { Text(preset.label, style = MaterialTheme.typography.bodySmall) },
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.discord_placeholders),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(Modifier.height(6.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1453,22 +1483,23 @@ fun RichPresence(
         "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=$encodedQuery&t=$encodedTitle&a=$encodedArtist"
     }
     val previewYtUrl = if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
+    val previewAppleUrl = appleMusicUrl.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/search?term=$encodedQuery"
     val previewDefaultUrl = when (previewPlatform) {
         "spotify" -> spotifyFallback
-        "applemusic" -> appleMusicUrl.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/search?term=$encodedQuery"
+        "applemusic" -> previewAppleUrl
         "ytmusic" -> previewYtUrl
-        else -> pookifyPreviewUrl
+        else -> DiscordDefaults.POOKIFY_GET_URL
     }
     val previewDefaultBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
-    val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else previewYtUrl
+    val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else pookifyPreviewUrl
 
     val renderedState = if (advancedMode) {
-        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
+        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl, previewYtUrl, previewAppleUrl)
     } else {
         previewArtistName
     }
     val baseRenderedDetails = if (advancedMode) {
-        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
+        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl, previewYtUrl, previewAppleUrl)
     } else {
         previewSongTitle
     }
@@ -1483,7 +1514,7 @@ fun RichPresence(
         if (usePlatformDefaultLabel) {
             previewDefaultLabel
         } else {
-            DiscordTemplateRenderer.render(btn1Label, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
+            DiscordTemplateRenderer.render(btn1Label, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl, previewYtUrl, previewAppleUrl)
         }
     } else {
         previewDefaultLabel
@@ -1492,7 +1523,7 @@ fun RichPresence(
         if (isBothPlatforms && (btn2Label.isBlank() || btn2Label == DiscordDefaults.BUTTON2_LABEL)) {
             "Listen on Spotify"
         } else {
-            DiscordTemplateRenderer.render(btn2Label.ifEmpty { previewDefaultBtn2Label }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
+            DiscordTemplateRenderer.render(btn2Label.ifEmpty { previewDefaultBtn2Label }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl, previewYtUrl, previewAppleUrl)
         }
     } else {
         previewDefaultBtn2Label
@@ -1504,17 +1535,17 @@ fun RichPresence(
         if (usePlatformDefaultUrl) {
             previewDefaultUrl
         } else {
-            val rendered = DiscordTemplateRenderer.render(btn1Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
+            val rendered = DiscordTemplateRenderer.render(btn1Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl, previewYtUrl, previewAppleUrl)
             com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultUrl, spotifyFallback)
         }
     } else {
         previewDefaultUrl
     }
     val renderedBtn2Url = if (advancedMode) {
-        if (isBothPlatforms && (btn2Url.isBlank() || btn2Url == DiscordDefaults.BUTTON2_URL)) {
-            spotifyFallback
+        if (btn2Url.isBlank() || btn2Url == DiscordDefaults.BUTTON2_URL) {
+            previewDefaultBtn2Url
         } else {
-            val rendered = DiscordTemplateRenderer.render(btn2Url.ifEmpty { previewDefaultBtn2Url }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)
+            val rendered = DiscordTemplateRenderer.render(btn2Url, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl, previewYtUrl, previewAppleUrl)
                 .ifBlank { previewDefaultBtn2Url }
             com.blazify.music.discord.DiscordActivityBuilder.sanitizeButtonUrl(rendered, previewDefaultBtn2Url, spotifyFallback)
         }

@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 package com.blazify.music.ui.component
@@ -271,7 +271,7 @@ internal object PlaylistImportRun {
  *
  * One field takes a link from any of the apps; which app it is gets read off the link, and its
  * mark pops into the field and lifts out of the row above. The work is a search per song, so it takes a while: songs travel from the app's
- * mark to Blazify's, and at the end it says plainly how many were found.
+ * mark to Pookify's, and at the end it says plainly how many were found.
  */
 @Composable
 fun PlaylistImportDialog(
@@ -630,7 +630,7 @@ private fun Note(text: String) {
 }
 
 /**
- * Blazify's flame in a round window that fills with a moving amber wave as the songs come in.
+ * Pookify's flame in a round window that fills with a moving amber wave as the songs come in.
  *
  * The app the list comes from sits on the rim and drips notes into it. Where the wave covers the
  * flame the flame turns white, so it still reads when the window is full; at the end the wave

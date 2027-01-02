@@ -1,5 +1,5 @@
 /**
- * Blazify Project (C) 2026
+ * Pookify Project (C) 2026
  * Licensed under GPL-3.0 | See NOTICE for contributors
  */
 
@@ -9,7 +9,7 @@ import androidx.media3.common.MediaItem
 import com.blazify.music.extensions.metadata
 
 /**
- * Rules for the songs Blazify picks itself (a song's radio, autoplay, carrying on when a list
+ * Rules for the songs Pookify picks itself (a song's radio, autoplay, carrying on when a list
  * ends). Never applied to a list the listener chose: Liked, Downloads, a playlist, an album.
  */
 object RadioPicks {
@@ -65,7 +65,7 @@ object RadioPicks {
 }
 
 /**
- * Songs Blazify (or YouTube's radio) picked, as opposed to a list someone chose: Liked, a
+ * Songs Pookify (or YouTube's radio) picked, as opposed to a list someone chose: Liked, a
  * playlist, an album — including a YouTube playlist played through [YouTubeQueue].
  */
 fun Queue.isBlazifyPick(): Boolean = this is YouTubeQueue && isMix
