@@ -1452,14 +1452,15 @@ fun RichPresence(
     } else {
         "${DiscordDefaults.POOKIFY_PLAY_BASE_URL}?q=$encodedQuery&t=$encodedTitle&a=$encodedArtist"
     }
+    val previewYtUrl = if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
     val previewDefaultUrl = when (previewPlatform) {
         "spotify" -> spotifyFallback
         "applemusic" -> appleMusicUrl.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/search?term=$encodedQuery"
-        "ytmusic" -> if (song?.song?.isLocal == false && previewSongId.length == 11) "${DiscordDefaults.YOUTUBE_WATCH_URL}$previewSongId" else "https://music.youtube.com/search?q=$encodedQuery"
+        "ytmusic" -> previewYtUrl
         else -> pookifyPreviewUrl
     }
     val previewDefaultBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
-    val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else DiscordDefaults.BUTTON2_URL
+    val previewDefaultBtn2Url = if (isBothPlatforms) spotifyFallback else previewYtUrl
 
     val renderedState = if (advancedMode) {
         DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, previewSongTitle, previewArtistName, previewAlbumName, previewSongId, spotifyId, spotifyName, pookifyPreviewUrl)

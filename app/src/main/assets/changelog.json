@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v0.0.26",
+    "versionName": "0.0.26",
+    "releaseDate": "2027-01-02T04:38:00Z",
+    "description": "## Highlights\n- **Discord Default Buttons:** Updated Discord Rich Presence default Button 1 to **Listen on Pookify** (`https://yukinaizanami.github.io/pookify/play.html?v={song.id}`) and Button 2 to **Listen to Gaytube** (`https://music.youtube.com/watch?v={song.id}`).\n- **Pookify String Resources:** Renamed all `blazify_strings.xml` resource files across all locales to `pookify_strings.xml`."
+  },
+  {
     "tagName": "v0.0.24",
     "versionName": "0.0.24",
     "releaseDate": "2027-01-01T18:15:00Z",

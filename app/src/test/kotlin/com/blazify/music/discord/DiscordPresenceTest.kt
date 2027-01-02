@@ -275,10 +275,10 @@ class DiscordPresenceTest {
             advancedMode = false,
             listenPlatform = "pookify",
         )
-        assertEquals("Play on Pookify", pookifyBtn.button1Label)
+        assertEquals("Listen on Pookify", pookifyBtn.button1Label)
         assertTrue(pookifyBtn.button1Url!!.startsWith("https://yukinaizanami.github.io/pookify/play.html?v=dQw4w9WgXcQ"))
-        assertEquals("Get Pookify", pookifyBtn.button2Label)
-        assertEquals("https://github.com/yukinaizanami/Pookify", pookifyBtn.button2Url)
+        assertEquals("Listen to Gaytube", pookifyBtn.button2Label)
+        assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", pookifyBtn.button2Url)
     }
 
     @Test

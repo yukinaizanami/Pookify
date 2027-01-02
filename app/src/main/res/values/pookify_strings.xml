@@ -1636,6 +1636,8 @@
 
     <string name="whats_new_poweramp_eq_title">Poweramp-style <annotation type="accent">32-band EQ</annotation> &amp; tone knobs</string>
     <string name="whats_new_poweramp_eq_desc">Switch between 10-band and 32-band ISO (16 Hz – 20 kHz) with dedicated Bass/Treble shelves, stereo width, L/R balance, headphone crossfeed, and anti-clip limiter.</string>
+    <string name="whats_new_discord_buttons_title">Updated <annotation type="accent">Discord</annotation> Default Buttons</string>
+    <string name="whats_new_discord_buttons_desc">Default Discord Rich Presence buttons now link to Listen on Pookify and Listen to Gaytube on YouTube Music.</string>
     <string name="whats_new_together_fix_title">Working <annotation type="accent">Pookify Together</annotation> Rooms &amp; Invite Links</string>
     <string name="whats_new_together_fix_desc">Fixed room creation errors across Android &amp; Desktop on a unified shared server and hosted live Pookify Together invite links on GitHub Pages.</string>
     <string name="whats_new_discord_overhaul_title">1-Tap <annotation type="accent">Discord Platform Chips</annotation> &amp; <annotation type="accent">Pink/Green Updater</annotation></string>

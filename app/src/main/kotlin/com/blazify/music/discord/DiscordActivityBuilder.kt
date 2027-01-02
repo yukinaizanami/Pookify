@@ -97,7 +97,7 @@ object DiscordActivityBuilder {
             else -> pookifyPlayUrl
         }
         val fallbackBtn2Label = if (isBothPlatforms) "Listen on Spotify" else DiscordDefaults.BUTTON2_LABEL
-        val fallbackBtn2Url = if (isBothPlatforms) spotifyUrl else DiscordDefaults.BUTTON2_URL
+        val fallbackBtn2Url = if (isBothPlatforms) spotifyUrl else ytUrl
 
         if (advancedMode) {
             rawState = DiscordTemplateRenderer.render(
